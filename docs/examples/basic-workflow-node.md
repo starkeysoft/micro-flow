@@ -6,7 +6,7 @@ A foundational example demonstrating how to construct and execute a logic flow w
 
 You will learn:
 - Creating a `Workflow` with multiple `Step` instances
-- Passing data between steps via `this.getState()` / `this.setState()` (scoped to the workflow by default — see the deprecated `State` singleton note below)
+- Passing data between steps via `this.getState()` / `this.setState()`, scoped to the workflow
 - Reading per-step results from `workflow.results`
 - Checking `workflow.status` and `timing`
 - Listening to workflow and step lifecycle events
@@ -18,15 +18,14 @@ You will learn:
 import {
   Workflow,
   Step,
-  State,
   workflow_event_names,
   step_event_names,
 } from '@ronaldroe/micro-flow';
 
 // ─── Event listeners ──────────────────────────────────────────────────────────
 
-const wfEvents   = State.get('events.workflow');
-const stepEvents = State.get('events.step');
+const wfEvents   = Workflow.events.workflow;
+const stepEvents = Workflow.events.step;
 
 wfEvents.on(workflow_event_names.WORKFLOW_RUNNING, (data) => {
   console.log(`\n▶ Workflow "${data.name}" started`);
@@ -203,10 +202,10 @@ Set `max_retries` and `max_timeout_ms` per step. The engine automatically retrie
 
 ### Event System
 
-Lifecycle events flow through `State.get('events.workflow')` and `State.get('events.step')`. Use `on(eventName, listener)` to observe them. Use enum constants from `workflow_event_names` and `step_event_names` to avoid typos.
+Lifecycle events flow through `Workflow.events.workflow` and `Workflow.events.step`. Use `on(eventName, listener)` to observe them. Use enum constants from `workflow_event_names` and `step_event_names` to avoid typos.
 
 ## Related Examples
 
 - [API Integration — Node.js](api-integration-node.md) — HTTP calls, retries, `ConditionalStep`
-- [Data Pipeline — Node.js](data-pipeline-node.md) — Multi-step ETL with State
+- [Data Pipeline — Node.js](data-pipeline-node.md) — Multi-step ETL with shared workflow state
 - [Step Hopping — Node.js](step-hopping-node.md) — Dynamic step manipulation

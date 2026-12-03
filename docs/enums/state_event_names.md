@@ -1,6 +1,8 @@
 # state_event_names
 
-Event names emitted by the `State` singleton in response to state operations. Each event is available on the `StateEvent` instance at `State.get('events.state')`.
+Event names emitted by the `State` singleton in response to state operations. Each event is available on the `StateEvent` instance at `Workflow.events.state`.
+
+> **Note:** These events fire only from the deprecated [`State`](../classes/state.md) singleton's own methods. Per-workflow state (`getState()`/`setState()`/`deleteState()` on a `Workflow` or `Step`) doesn't emit them, unless the workflow was created with `use_state_singleton: true`. Every listener receives `{ state }`, the singleton's whole state object. Listeners run synchronously inside the call, and `SET` fires before the value is written, so read the new value with `State.get()` after `State.set()` returns rather than from the `SET` payload.
 
 ## Table of Contents
 - [Values](#values)
@@ -25,25 +27,25 @@ Event names emitted by the `State` singleton in response to state operations. Ea
 ## Usage
 
 ```javascript
-import { State, state_event_names } from '@ronaldroe/micro-flow';
+import { Workflow, State, state_event_names } from '@ronaldroe/micro-flow';
 
-const stateEvents = State.get('events.state');
+const stateEvents = Workflow.events.state;
 
 // Using the enum constant
-stateEvents.on(state_event_names.SET, (data) => {
-  console.log('Path set:', data.path, '=', data.value);
+stateEvents.on(state_event_names.SET, () => {
+  console.log('State.set() called');
 });
 
-stateEvents.on(state_event_names.DELETED, (data) => {
-  console.log('Path deleted:', data.path);
+stateEvents.on(state_event_names.DELETED, ({ state }) => {
+  console.log('Path deleted; user is now:', state.user);
 });
 
 stateEvents.on(state_event_names.RESET, () => {
   console.log('State was reset to defaults');
 });
 
-stateEvents.on(state_event_names.MERGE, (data) => {
-  console.log('State merged with:', data.newState);
+stateEvents.on(state_event_names.MERGE, ({ state }) => {
+  console.log('State merged; version is now:', state.version);
 });
 
 State.set('user.role', 'admin');  // triggers SET
@@ -55,10 +57,10 @@ State.reset();                    // triggers RESET
 Using string values directly also works:
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-State.get('events.state').on('set', (data) => {
-  console.log('changed:', data.path);
+Workflow.events.state.on('set', () => {
+  console.log('State.set() called');
 });
 ```
 

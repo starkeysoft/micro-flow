@@ -7,9 +7,9 @@ Demonstrates driving a [Phaser 3](https://phaser.io) game with micro-flow: a one
 You will learn:
 - Bridging a Phaser tween (or timer) into a `Promise` so a `Step`'s callable can `await` it
 - Modeling a scripted animation sequence (fade in, slide into position, idle bounce) as a `Workflow` of `Step`s and a `LoopStep`, instead of chained `tween.onComplete` callbacks
-- Driving continuous AI with a `while`-type `LoopStep` that re-evaluates behavior every iteration until a stop condition (`State.get('game.over')`) becomes true
+- Driving continuous AI with a `while`-type `LoopStep` that re-evaluates behavior every iteration until a stop condition (the scene's `gameOver` flag) becomes true
 - Using a `SwitchStep`/`Case` decision tree to pick a behavior from dynamic, per-frame data (distance to the player) — and why the narrowest range has to be checked first
-- Keeping workflows and Phaser's own `update()` loop decoupled, coordinating through a simple flag and `State`
+- Keeping workflows and Phaser's own `update()` loop decoupled, coordinating through simple flags and each workflow's own state
 
 ## Complete Example
 
@@ -45,7 +45,7 @@ You will learn:
 </script>
 
 <script type="module">
-import { Workflow, Step, LoopStep, SwitchStep, Case, State, loop_types } from '@ronaldroe/micro-flow';
+import { Workflow, Step, LoopStep, SwitchStep, Case, loop_types } from '@ronaldroe/micro-flow';
 
 // ─── Phaser <-> micro-flow bridge ──────────────────────────────────────────────
 // The only glue code needed: wrap a Phaser tween (or a timed wait) in a Promise
@@ -105,7 +105,7 @@ function buildEntranceWorkflow(scene, square) {
 
 // ─── Enemy behavior: a continuous AI loop ──────────────────────────────────────
 //
-// A `while` LoopStep re-evaluates behavior every iteration until State.get('game.over')
+// A `while` LoopStep re-evaluates behavior every iteration until scene.gameOver
 // becomes true - the loop rechecks its condition at the top of each pass, so setting
 // that flag (e.g. on scene shutdown) is enough to stop it cleanly. Each iteration builds
 // a fresh SwitchStep to pick attack/chase/patrol from the current distance to the
@@ -127,7 +127,7 @@ function buildEnemyBehaviorWorkflow(scene, enemy) {
         // so turn it off (the default 30s would fail the loop mid-game).
         max_timeout_ms: null,
         conditional: {
-          subject: () => State.get('game.over') ?? false,
+          subject: () => scene.gameOver,
           operator: '===',
           value: false,
         },
@@ -198,8 +198,9 @@ class ArenaScene extends Phaser.Scene {
   }
 
   create() {
-    State.reset();
-    State.set('game.over', false);
+    // Shared by every enemy's behavior loop. Each workflow has its own state, so a flag
+    // all of them watch lives on the scene instead.
+    this.gameOver = false;
 
     // Player square - spawns off-screen so the entrance slide is visible.
     this.player = this.add.rectangle(-40, 300, 32, 32, 0x2288ff);
@@ -221,7 +222,9 @@ class ArenaScene extends Phaser.Scene {
       enemy.name = `enemy-${i}`;
       enemy.patrolHomeX = enemy.x;
       enemy.patrolDirection = 'right';
-      buildEnemyBehaviorWorkflow(this, enemy).execute();
+      // Keep a reference so the status readout can read this enemy's workflow state.
+      enemy.ai = buildEnemyBehaviorWorkflow(this, enemy);
+      enemy.ai.execute();
     });
 
     // Arrow keys move the player - plain Phaser, deliberately not routed through a Step.
@@ -234,14 +237,14 @@ class ArenaScene extends Phaser.Scene {
       loop: true,
       callback: () => {
         const lines = this.enemies.map(
-          (enemy) => `${enemy.name}: ${State.get(`enemies.${enemy.name}.lastBehavior`) ?? 'patrol'}`
+          (enemy) => `${enemy.name}: ${enemy.ai.getState(`enemies.${enemy.name}.lastBehavior`) ?? 'patrol'}`
         );
         this.statusText.setText(lines);
       },
     });
 
     // Stop every enemy's while-loop when the scene shuts down.
-    this.events.once('shutdown', () => State.set('game.over', true));
+    this.events.once('shutdown', () => { this.gameOver = true; });
   }
 
   update() {
@@ -277,7 +280,7 @@ Phaser's tween and timer APIs are callback-based (`onComplete`); the `tween()`/`
 
 ### A `Workflow` for a one-shot sequence, a `while` `LoopStep` for a continuous behavior
 
-The entrance animation has a clear beginning and end, so it's a `Workflow` of `Step`s that runs once and resolves. Enemy AI doesn't — it's a `while`-type `LoopStep` that keeps re-evaluating for as long as `State.get('game.over')` is `false`, rechecking that condition at the top of every iteration (see [LoopStep § Loop Types](../classes/steps/loop_step.md#loop-types)). Because a `LoopStep`'s `max_timeout_ms` covers the entire loop rather than each iteration, the behavior loop sets it to `null`; otherwise the default 30-second timeout would fail it partway through a game.
+The entrance animation has a clear beginning and end, so it's a `Workflow` of `Step`s that runs once and resolves. Enemy AI doesn't — it's a `while`-type `LoopStep` that keeps re-evaluating for as long as `scene.gameOver` is `false`, rechecking that condition at the top of every iteration (see [LoopStep § Loop Types](../classes/steps/loop_step.md#loop-types)). Because a `LoopStep`'s `max_timeout_ms` covers the entire loop rather than each iteration, the behavior loop sets it to `null`; otherwise the default 30-second timeout would fail it partway through a game.
 
 ### Cases are evaluated in order — narrowest range first
 
@@ -289,7 +292,7 @@ The entrance animation has a clear beginning and end, so it's a `Workflow` of `S
 
 ### Decoupling workflows from Phaser's `update()` loop
 
-Nothing here runs inside `update()`. The entrance workflow and each enemy's behavior loop are independent async chains driven by their own awaited tweens/waits — `update()` only handles direct keyboard input for the player. The `player.ready` flag is the coordination point: it stops `update()` from fighting the entrance tween by setting `x`/`y` directly while the slide-in is still animating.
+Nothing here runs inside `update()`. The entrance workflow and each enemy's behavior loop are independent async chains driven by their own awaited tweens/waits — `update()` only handles direct keyboard input for the player. The `player.ready` flag is the coordination point: it stops `update()` from fighting the entrance tween by setting `x`/`y` directly while the slide-in is still animating. The scene's `gameOver` flag plays the same role for the enemy loops. It lives on the scene rather than in workflow state because every enemy runs its own workflow, and each workflow's state belongs to that workflow alone. Each enemy's last decision, on the other hand, is per-enemy data, so its behavior loop records it with `this.setState()` and the status readout reads it back through `enemy.ai.getState()`.
 
 ## Related Examples
 

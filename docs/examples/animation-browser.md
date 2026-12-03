@@ -8,7 +8,7 @@ You will learn:
 - Running micro-flow in the browser (no bundler required for modern browsers with import maps)
 - Sequencing CSS animations with `DelayStep` for precise inter-phase timing
 - Updating the DOM from within step callables
-- Using `State` to track animation phase progress
+- Using the workflow's state to track animation phase progress
 - Listening to step lifecycle events to drive a progress indicator
 - Pausing and resuming animations via `workflow.pause()` / `workflow.resume()`
 
@@ -134,7 +134,6 @@ import {
   Workflow,
   Step,
   DelayStep,
-  State,
   delay_types,
   workflow_event_names,
   step_event_names,
@@ -282,7 +281,7 @@ function buildAnimationFlow() {
 
 // ─── Event listeners ──────────────────────────────────────────────────────────
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 wfEvents.on(workflow_event_names.WORKFLOW_COMPLETE, () => {
   setDot(5, 'complete');
@@ -349,7 +348,7 @@ Each `DelayStep` with `delay_type: delay_types.RELATIVE` and a `relative_delay_m
 
 ### State for Phase Tracking
 
-`this.setState('animation.phase', 'fade-in')` stores the current animation phase in the global `State`. This makes it easy to inspect or react to the phase from outside the workflow (e.g., in other event handlers or UI components).
+`this.setState('animation.phase', 'fade-in')` stores the current animation phase in the workflow's own state. Code outside the workflow can read it from the instance, e.g. `animationFlow.getState('animation.phase')` in another event handler or UI component.
 
 ### Pause / Resume for User Control
 

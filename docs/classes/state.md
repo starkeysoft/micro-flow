@@ -19,7 +19,7 @@ The global singleton that historically acted as the shared data store, event hub
 
 As of this version, `Base` (the shared parent of `Workflow` and `Step`) defaults to `use_state_singleton: false`. This gives every `Workflow` its own `InstanceState` object, shared with every `Step` it owns (steps get it automatically when added via `addStep`/`addStepAtIndex`/`unshiftStep`, or passed via the constructor's `steps` option). `this.getState(path)` / `this.setState(path, value)` / `this.deleteState(path)` work exactly as before, but now read and write that workflow-scoped state instead of the process-wide singleton — so two unrelated `Workflow`s no longer see each other's custom data.
 
-Unlike `State`, per-instance state doesn't hold framework constants — it holds the workflow's own actual state. `getState('workflow')` resolves to the live owning `Workflow` instance itself (see [Instance state shape](#instance-state-shape) below); everything else is arbitrary data your own code sets via `setState()`. Framework internals that used to live on `State` — `statuses`, `event_names`, `events`, `types`, `conditional_step_comparators`, `messages` — are now static members of the `Workflow` class instead (`Workflow.statuses`, etc.), not part of any instance's state. The `events.*` members are still the *same* `Event` instances as `State`'s, so listeners registered via `State.get('events.workflow')` keep receiving events regardless of `use_state_singleton`.
+Unlike `State`, per-instance state doesn't hold framework constants — it holds the workflow's own actual state. `getState('workflow')` resolves to the live owning `Workflow` instance itself (see [Instance state shape](#instance-state-shape) below); everything else is arbitrary data your own code sets via `setState()`. Framework internals that used to live on `State` — `statuses`, `event_names`, `events`, `types`, `conditional_step_comparators`, `messages` — are now static members of the `Workflow` class instead (`Workflow.statuses`, etc.), not part of any instance's state. The `events.*` members are still the *same* `Event` instances as `State`'s, so listeners registered through either `Workflow.events.workflow` or the older `State.get('events.workflow')` keep receiving events regardless of `use_state_singleton`.
 
 If you still need one global store shared by every `Workflow`/`Step` in the process (the old default), pass `use_state_singleton: true` when constructing a `Workflow` — it propagates to every `Step` the workflow owns:
 
@@ -312,7 +312,7 @@ Low-level path setter. Sets the value at the given path and optionally emits a `
 
 ## Examples
 
-### Passing data between steps via State
+### Passing data between steps
 
 Since `use_state_singleton` defaults to `false`, `this.setState()`/`this.getState()` below read and write the workflow's own state, not the `State` singleton — that's why the final line reads it back via `wf.getState()` rather than `State.get()`.
 
@@ -358,9 +358,9 @@ console.log('Sum:', wf.getState('pipeline.sum')); // 60
 ### Reacting to state changes
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow, State } from '@ronaldroe/micro-flow';
 
-const stateEvents = State.get('events.state');
+const stateEvents = Workflow.events.state;
 
 stateEvents.on('set', (data) => {
   console.log('State changed:', JSON.stringify(data));
@@ -382,17 +382,19 @@ const asBoolean = State.get('config.maxItems', null, 'boolean'); // true
 const asString  = State.get('config.maxItems', null, 'string');  // '50'
 ```
 
-### Accessing enums from State
+### Accessing enums
+
+`State.get('statuses.workflow')`, `State.get('event_names.step')` and the like still resolve, but the same constants are static members of `Workflow`, which is where new code should read them:
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-const workflowStatuses = State.get('statuses.workflow');
-const stepEventNames   = State.get('event_names.step');
-const workflowEvents   = State.get('events.workflow');
+const workflowStatuses   = Workflow.statuses.workflow;
+const workflowEventNames = Workflow.event_names.workflow;
+const workflowEvents     = Workflow.events.workflow;
 
-workflowEvents.on(workflowStatuses.COMPLETE, (data) => {
-  console.log('Workflow complete:', data.name);
+workflowEvents.on(workflowEventNames.WORKFLOW_COMPLETE, (data) => {
+  console.log('Workflow complete:', data.name, data.status === workflowStatuses.COMPLETE);
 });
 ```
 
@@ -400,5 +402,5 @@ workflowEvents.on(workflowStatuses.COMPLETE, (data) => {
 
 - [Base](base.md) — Exposes `this.getState()`, `this.setState()`, `this.deleteState()` as instance shortcuts. By default these read/write the owning `Workflow`'s own state, not this singleton — see [Deprecation: continuing to use `State`](#deprecation-continuing-to-use-state).
 - [Workflow](workflow.md) — `use_state_singleton` constructor option to opt a workflow (and its steps) back into this singleton.
-- [StateEvent](events/state_event.md) — The event instance at `State.get('events.state')`.
+- [StateEvent](events/state_event.md) — The event instance at `Workflow.events.state`.
 - [state_event_names](../../enums/state_event_names.md) — All state event names.

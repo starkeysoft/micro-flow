@@ -50,21 +50,22 @@ Evaluates the condition. If it returns `true`, calls `setParentWorkflowValue(par
 
 **Example:**
 ```javascript
-import { FlowControlStep, flow_control_types, State } from '@ronaldroe/micro-flow';
-
-State.set('retries', 5);
+import { FlowControlStep, flow_control_types } from '@ronaldroe/micro-flow';
 
 const breakStep = new FlowControlStep({
   name: 'max-retries-guard',
   conditional: {
-    subject: () => State.get('retries'),
+    subject: () => breakStep.getState('retries'),
     operator: '>=',
     value: 5,
   },
   flow_control_type: flow_control_types.BREAK,
 });
 
-// In a workflow context, parent_workflow_id is set automatically.
+breakStep.setState('retries', 5);
+
+// In a workflow context, parent_workflow_id is set automatically and the step shares the
+// workflow's state, so the subject would read the workflow's 'retries'.
 // shouldFlowControl() is called internally by execute().
 ```
 
@@ -90,7 +91,7 @@ Extends [`LogicStep.prepareForSerialization()`](logic_step.md#prepareforserializ
 ### Break on validation failure
 
 ```javascript
-import { Workflow, Step, FlowControlStep, State, flow_control_types } from '@ronaldroe/micro-flow';
+import { Workflow, Step, FlowControlStep, flow_control_types } from '@ronaldroe/micro-flow';
 
 const wf = new Workflow({
   name: 'validation-pipeline',
@@ -107,7 +108,7 @@ const wf = new Workflow({
     new FlowControlStep({
       name: 'halt-if-invalid',
       conditional: {
-        subject: () => State.get('pipeline.valid'),
+        subject: () => wf.getState('pipeline.valid'),
         operator: '===',
         value: false,
       },
@@ -128,7 +129,7 @@ const wf = new Workflow({
   ],
 });
 
-State.set('pipeline.input', '');
+wf.setState('pipeline.input', '');
 await wf.execute();
 console.log(wf.results.length); // 2 — only validate-input and halt-if-invalid ran
 ```
@@ -136,9 +137,7 @@ console.log(wf.results.length); // 2 — only validate-input and halt-if-invalid
 ### Skip optional step based on feature flag
 
 ```javascript
-import { Workflow, Step, FlowControlStep, State, flow_control_types } from '@ronaldroe/micro-flow';
-
-State.set('features.analytics', false);
+import { Workflow, Step, FlowControlStep, flow_control_types } from '@ronaldroe/micro-flow';
 
 const wf = new Workflow({
   name: 'page-load',
@@ -150,7 +149,7 @@ const wf = new Workflow({
     new FlowControlStep({
       name: 'skip-analytics-if-disabled',
       conditional: {
-        subject: () => State.get('features.analytics'),
+        subject: () => wf.getState('features.analytics'),
         operator: '===',
         value: false,
       },
@@ -170,6 +169,8 @@ const wf = new Workflow({
   ],
 });
 
+wf.setState('features.analytics', false);
+
 await wf.execute();
 // track-pageview is skipped; render-page, skip-analytics-if-disabled, and log-request run
 ```
@@ -177,7 +178,7 @@ await wf.execute();
 ### Conditional break based on HTTP response
 
 ```javascript
-import { Workflow, Step, FlowControlStep, State, flow_control_types } from '@ronaldroe/micro-flow';
+import { Workflow, Step, FlowControlStep, flow_control_types } from '@ronaldroe/micro-flow';
 
 const wf = new Workflow({
   name: 'api-pipeline',
@@ -199,7 +200,7 @@ const wf = new Workflow({
     new FlowControlStep({
       name: 'abort-if-unavailable',
       conditional: {
-        subject: () => State.get('api.status'),
+        subject: () => wf.getState('api.status'),
         operator: 'not_equals',
         value: 200,
       },

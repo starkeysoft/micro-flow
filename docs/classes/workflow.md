@@ -478,7 +478,7 @@ The `steps` getter returns the internal `_steps` array. The `set steps` setter v
 
 ## Events
 
-All events are emitted on `State.get('events.workflow')`. See [`workflow_event_names`](../../enums/workflow_event_names.md) for the full list.
+All events are emitted on `Workflow.events.workflow`. See [`workflow_event_names`](../../enums/workflow_event_names.md) for the full list.
 
 | Event | When |
 |-------|------|
@@ -503,7 +503,7 @@ All events are emitted on `State.get('events.workflow')`. See [`workflow_event_n
 ### Basic sequential logic flow
 
 ```javascript
-import { Workflow, Step, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step } from '@ronaldroe/micro-flow';
 
 const workflow = new Workflow({
   name: 'user-onboarding',
@@ -511,9 +511,9 @@ const workflow = new Workflow({
   steps: [
     new Step({
       name: 'create-account',
-      callable: async () => {
+      callable: async function () {
         const user = { id: 1, email: 'alice@example.com' };
-        State.set('onboarding.user', user);
+        this.setState('onboarding.user', user);
         return user;
       },
     }),
@@ -545,7 +545,7 @@ console.log('Total time:', result.timing.execution_time_ms + 'ms');
 ### Pause and resume
 
 ```javascript
-import { Workflow, Step, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step } from '@ronaldroe/micro-flow';
 
 const wf = new Workflow({ name: 'pausable' });
 
@@ -575,20 +575,20 @@ wf.addStep(new Step({
 
 await wf.execute();
 console.log('Status after first run:', wf.status); // 'paused'
-console.log('Progress:', State.get('progress'));    // 'a'
+console.log('Progress:', wf.getState('progress'));  // 'a'
 
 // Later, after some external signal:
 await wf.resume();
 console.log('Status after resume:', wf.status);    // 'complete'
-console.log('Progress:', State.get('progress'));    // 'b'
+console.log('Progress:', wf.getState('progress'));  // 'b'
 ```
 
 ### Listening for workflow events
 
 ```javascript
-import { Workflow, Step, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step } from '@ronaldroe/micro-flow';
 
-const events = State.get('events.workflow');
+const events = Workflow.events.workflow;
 
 events.on('workflow_complete', (data) => {
   console.log(`"${data.name}" finished in ${data.timing.execution_time_ms}ms`);
@@ -687,6 +687,6 @@ See [Step § Persistence](steps/step.md#persistence) for how individual steps se
 - [Step](steps/step.md) — The unit of work added to a workflow.
 - [CallableRegistry](callable_registry.md) — Resolves function callables by name during hydration.
 - [FlowControlStep](steps/flow_control_step.md) — Modifies `should_break` / `should_skip` at runtime.
-- [State](state.md) — Global singleton holding the workflow registry.
+- [State](state.md) — Deprecated process-wide singleton; see `use_state_singleton`.
 - [workflow_event_names](../../enums/workflow_event_names.md) — All events emitted by `Workflow`.
 - [workflow_statuses](../../enums/workflow_statuses.md) — Possible status values.

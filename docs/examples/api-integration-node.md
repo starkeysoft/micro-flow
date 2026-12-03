@@ -1,6 +1,6 @@
 # API Integration — Node.js
 
-Demonstrates building a resilient HTTP API integration using `Workflow`, `Step`, `ConditionalStep`, `FlowControlStep`, and the `State` singleton. Covers retries with backoff, circuit breaker patterns, response branching, and error aggregation.
+Demonstrates building a resilient HTTP API integration using `Workflow`, `Step`, `ConditionalStep`, and `FlowControlStep`, with request/response context kept in the workflow's own state. Covers retries with backoff, circuit breaker patterns, response branching, and error aggregation.
 
 ## Overview
 
@@ -8,7 +8,7 @@ You will learn:
 - Wrapping API calls in `Step` with `max_retries` and `max_timeout_ms`
 - Using `ConditionalStep` to branch on response status
 - Using `FlowControlStep` to implement a circuit breaker
-- Storing request/response context in `State`
+- Storing request/response context in workflow state (`getState()`/`setState()`)
 - Aggregating errors across steps for structured error reporting
 
 ## Complete Example
@@ -19,15 +19,8 @@ import {
   Step,
   ConditionalStep,
   FlowControlStep,
-  State,
   flow_control_types,
 } from '@ronaldroe/micro-flow';
-
-// ─── Initial state ────────────────────────────────────────────────────────────
-
-State.set('api.failures', 0);
-State.set('api.circuitBreaker.threshold', 3);
-State.set('api.circuitBreaker.open', false);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -50,7 +43,7 @@ const apiWorkflow = new Workflow({
     new FlowControlStep({
       name: 'circuit-breaker-guard',
       conditional: {
-        subject: () => State.get('api.circuitBreaker.open'),
+        subject: () => apiWorkflow.getState('api.circuitBreaker.open'),
         operator: '===',
         value: true,
       },
@@ -99,7 +92,7 @@ const apiWorkflow = new Workflow({
     new ConditionalStep({
       name: 'check-company-affiliation',
       conditional: {
-        subject: () => State.get('response.user.company'),
+        subject: () => apiWorkflow.getState('response.user.company'),
         operator: 'not_nullish',
       },
       true_callable: async function () {
@@ -177,9 +170,15 @@ const apiWorkflow = new Workflow({
   ],
 });
 
+// ─── Initial state ────────────────────────────────────────────────────────────
+
+apiWorkflow.setState('api.failures', 0);
+apiWorkflow.setState('api.circuitBreaker.threshold', 3);
+apiWorkflow.setState('api.circuitBreaker.open', false);
+
 // ─── Run ──────────────────────────────────────────────────────────────────────
 
-State.set('request.username', 'torvalds');
+apiWorkflow.setState('request.username', 'torvalds');
 
 console.log('Fetching GitHub profile...\n');
 const result = await apiWorkflow.execute();
@@ -190,10 +189,10 @@ console.log('\n' + '='.repeat(50));
 console.log('Status:', result.status);
 console.log('Time:  ', result.timing.execution_time_ms + 'ms\n');
 
-if (State.get('api.circuitBreaker.open')) {
+if (apiWorkflow.getState('api.circuitBreaker.open')) {
   console.error('⚠ Circuit breaker is open — API is unavailable');
 } else {
-  const profile = State.get('output.profile');
+  const profile = apiWorkflow.getState('output.profile');
   if (profile) {
     console.log('Profile:');
     console.log('  Login:    ', profile.login);
@@ -220,7 +219,7 @@ if (errors.length > 0) {
 
 ### Circuit Breaker with FlowControlStep
 
-The `FlowControlStep` named `circuit-breaker-guard` runs first. It reads `api.circuitBreaker.open` from `State`. If `true`, `flow_control_type: flow_control_types.BREAK` immediately halts the workflow — no requests are made. The circuit is opened inside the fetch step when the failure count crosses the threshold.
+The `FlowControlStep` named `circuit-breaker-guard` runs first. It reads `api.circuitBreaker.open` from the workflow's state. If `true`, `flow_control_type: flow_control_types.BREAK` immediately halts the workflow — no requests are made. The circuit is opened inside the fetch step when the failure count crosses the threshold.
 
 ### Retries with Backoff
 

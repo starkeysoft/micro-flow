@@ -94,7 +94,7 @@ Extends [`Step.prepareForSerialization()`](step.md#prepareforserialization--obje
 
 ## Events
 
-Emitted on `State.get('events.step')`:
+Emitted on `Workflow.events.step`:
 
 | Event | When |
 |-------|------|
@@ -167,9 +167,9 @@ await wf.execute();
 ### Listening to delay events
 
 ```javascript
-import { DelayStep, delay_types, State } from '@ronaldroe/micro-flow';
+import { Workflow, DelayStep, delay_types } from '@ronaldroe/micro-flow';
 
-const stepEvents = State.get('events.step');
+const stepEvents = Workflow.events.step;
 
 stepEvents.on('delay_step_relative_scheduled', (data) => {
   console.log(`[${data.name}] Delay scheduled until ${data.result.timestamp}`);

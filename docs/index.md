@@ -84,7 +84,7 @@ npm install micro-flow
 ### Node.js Example
 
 ```javascript
-import { Workflow, Step } from 'micro-flow';
+import { Workflow, Step } from '@ronaldroe/micro-flow';
 
 // Create a workflow
 const workflow = new Workflow({
@@ -228,7 +228,7 @@ Save a `Workflow` or `Step` — before it runs, or mid-flight (e.g. paused) — 
 ### Conditional Execution
 
 ```javascript
-import { ConditionalStep } from 'micro-flow';
+import { ConditionalStep } from '@ronaldroe/micro-flow';
 
 new ConditionalStep({
   name: 'check-env',
@@ -245,7 +245,7 @@ new ConditionalStep({
 ### Flow Control
 
 ```javascript
-import { FlowControlStep, flow_control_types } from 'micro-flow';
+import { FlowControlStep, flow_control_types } from '@ronaldroe/micro-flow';
 
 new FlowControlStep({
   name: 'break-on-error',
@@ -261,9 +261,9 @@ new FlowControlStep({
 ### Event Listening
 
 ```javascript
-import { State } from 'micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-const workflowEvents = State.get('events.workflow');
+const workflowEvents = Workflow.events.workflow;
 
 workflowEvents.on('workflow_complete', (data) => {
   console.log('Workflow completed:', data.name);
@@ -273,7 +273,7 @@ workflowEvents.on('workflow_complete', (data) => {
 ### Persisting and Reloading a Workflow
 
 ```javascript
-import { Workflow, Step, CallableRegistry } from 'micro-flow';
+import { Workflow, Step, CallableRegistry } from '@ronaldroe/micro-flow';
 
 const registry = new CallableRegistry();
 registry.register('fetchOrder', async function fetchOrder() {

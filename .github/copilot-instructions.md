@@ -50,7 +50,7 @@ Events are accessed via `State.get('events.workflow')`, `State.get('events.step'
 
 ### Build
 
-`build.js` uses esbuild to individually minify every file under `src/classes/`, `src/helpers/`, and `src/enums/`, plus the root `index.js`, into `dist/` (preserving directory structure). It does **not** bundle — each file remains a separate module. The `prepublishOnly` hook runs the build automatically before `npm publish`.
+`build.js` uses esbuild to individually minify every `.js` file under `src/` (found recursively), plus the root `index.js`, into `dist/` (preserving directory structure). It does **not** bundle — each file remains a separate module. The `prepublishOnly` hook runs the build automatically before `npm publish`.
 
 ## Key Conventions
 

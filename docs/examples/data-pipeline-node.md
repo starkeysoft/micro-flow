@@ -1,12 +1,12 @@
 # Data Pipeline — Node.js
 
-A multi-step ETL (Extract, Transform, Load) pipeline built with `Workflow`, `Step`, `LoopStep`, `ConditionalStep`, and the `State` singleton. Data flows between steps exclusively through shared state — no argument passing required.
+A multi-step ETL (Extract, Transform, Load) pipeline built with `Workflow`, `Step`, `LoopStep`, and `ConditionalStep`. Data flows between steps exclusively through the workflow's own shared state — no argument passing required.
 
 ## Overview
 
 You will learn:
 - Building an end-to-end ETL pipeline with clearly separated stages
-- Using `State` as the pipeline bus between steps
+- Using workflow state (`getState()`/`setState()`) as the pipeline bus between steps
 - Processing each record with a `LoopStep`
 - Branching with `ConditionalStep` to handle data quality checks
 - Aggregating statistics across the pipeline run
@@ -20,7 +20,6 @@ import {
   Step,
   LoopStep,
   ConditionalStep,
-  State,
   loop_types,
 } from '@ronaldroe/micro-flow';
 
@@ -114,7 +113,7 @@ const etlPipeline = new Workflow({
     new ConditionalStep({
       name: 'check-has-valid-data',
       conditional: {
-        subject: () => State.get('pipeline.stats.valid'),
+        subject: () => etlPipeline.getState('pipeline.stats.valid'),
         operator: '>',
         value: 0,
       },
@@ -133,7 +132,7 @@ const etlPipeline = new Workflow({
     new LoopStep({
       name: 'transform',
       loop_type: loop_types.FOR_EACH,
-      iterable: () => State.get('pipeline.valid'),
+      iterable: () => etlPipeline.getState('pipeline.valid'),
       callable: async function () {
         const record = this.current_item;
 
@@ -238,8 +237,8 @@ console.log('Status:  ', result.status);
 console.log('Duration:', result.timing.execution_time_ms + 'ms');
 console.log('');
 
-const stats   = State.get('pipeline.stats');
-const summary = State.get('pipeline.summary');
+const stats   = etlPipeline.getState('pipeline.stats');
+const summary = etlPipeline.getState('pipeline.summary');
 
 console.log('Extraction stats:');
 console.log('  Extracted:', stats?.extracted);
@@ -261,13 +260,13 @@ if (summary) {
 
 ## Key Concepts
 
-### State as the Pipeline Bus
+### Workflow State as the Pipeline Bus
 
-Each stage reads its input from `State` and writes its output back. For example, `extract` writes `pipeline.raw`, `validate` reads `pipeline.raw` and writes `pipeline.valid`, and so on. This decouples stages — you can reorder, skip, or replace any stage independently.
+Each stage reads its input with `this.getState()` and writes its output back with `this.setState()`. That state belongs to `etlPipeline` and is shared by every step in it, including the `LoopStep` body. For example, `extract` writes `pipeline.raw`, `validate` reads `pipeline.raw` and writes `pipeline.valid`, and so on. This decouples stages — you can reorder, skip, or replace any stage independently.
 
 ### LoopStep for Per-Record Processing
 
-Stage 4 uses a `LoopStep` with `loop_type: loop_types.FOR_EACH` and a dynamic iterable (`() => State.get('pipeline.valid')`). The iterable is a function so it is evaluated at execution time — after the validate stage has populated the state. Inside the callable, `this.current_item` holds the current record.
+Stage 4 uses a `LoopStep` with `loop_type: loop_types.FOR_EACH` and a dynamic iterable (`() => etlPipeline.getState('pipeline.valid')`). The iterable is a function so it is evaluated at execution time — after the validate stage has populated the state. It's called without the step as `this`, so it reads state through the workflow variable instead of `this.getState()`. Inside the callable, `this.current_item` holds the current record.
 
 ### ConditionalStep for Data Quality Gates
 

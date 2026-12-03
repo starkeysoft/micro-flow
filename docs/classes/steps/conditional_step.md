@@ -49,11 +49,11 @@ All properties from [LogicStep](logic_step.md) and [Step](step.md) are inherited
 
 ## Methods
 
-### `async execute()` → `Promise<{message: string, result: any}>`
+### `async execute()` → `Promise<Object>`
 
 Evaluates the condition and executes the appropriate branch. Internally delegates to `conditional()`.
 
-**Returns:** Object with `{ message, result }` where `message` indicates which branch ran and `result` is the branch callable's return value.
+**Returns:** The step's serialized snapshot (see [`Step.execute()`](step.md#async-execute--promisestepworkflowobject)), whose `result` is `conditional()`'s `{ message, result }`. The inner `result` is the branch callable's return value.
 
 ---
 
@@ -61,7 +61,7 @@ Evaluates the condition and executes the appropriate branch. Internally delegate
 
 Core conditional logic. Calls `checkCondition()`, then executes either `true_callable` or `false_callable`. If the branch that ran is a `Step`/`Workflow` that ended up failed, [`Step.throwIfFailed()`](step.md#static-throwiffailedobj) rethrows its error, so this `ConditionalStep` fails too (and retries, if `max_retries` is set).
 
-**Returns:** `{ message: 'True branch executed' | 'False branch executed', result: <branch return value> }`
+**Returns:** `{ message: 'Conditional step <name> completed', result: <branch return value> }`. The `CONDITIONAL_TRUE_BRANCH_EXECUTED`/`CONDITIONAL_FALSE_BRANCH_EXECUTED` events say which branch ran.
 
 ---
 
@@ -100,7 +100,7 @@ Resolves `true_callable`/`false_callable` via [`Step.hydrateCallableField()`](st
 
 ## Events
 
-Emitted on `State.get('events.step')`:
+Emitted on `Workflow.events.step`:
 
 | Event | When |
 |-------|------|
@@ -112,9 +112,7 @@ Emitted on `State.get('events.step')`:
 ### Basic if/else in a workflow
 
 ```javascript
-import { Workflow, Step, ConditionalStep, State } from '@ronaldroe/micro-flow';
-
-State.set('user.isPremium', true);
+import { Workflow, Step, ConditionalStep } from '@ronaldroe/micro-flow';
 
 const wf = new Workflow({
   name: 'content-gating',
@@ -122,7 +120,7 @@ const wf = new Workflow({
     new ConditionalStep({
       name: 'check-premium',
       conditional: {
-        subject: () => State.get('user.isPremium'),
+        subject: () => wf.getState('user.isPremium'),
         operator: '===',
         value: true,
       },
@@ -146,16 +144,18 @@ const wf = new Workflow({
   ],
 });
 
+wf.setState('user.isPremium', true);
+
 const result = await wf.execute();
-console.log(result.results[0].data); // { message: 'True branch executed', result: { access: 'full', ... } }
+console.log(result.results[0].data.result); // { message: 'Conditional step check-premium completed', result: { access: 'full', ... } }
 ```
 
 ### Listening to branch events
 
 ```javascript
-import { ConditionalStep, State } from '@ronaldroe/micro-flow';
+import { Workflow, ConditionalStep } from '@ronaldroe/micro-flow';
 
-const stepEvents = State.get('events.step');
+const stepEvents = Workflow.events.step;
 
 stepEvents.on('conditional_true_branch_executed', (data) => {
   console.log(`[${data.name}] Took true branch`);
@@ -179,7 +179,7 @@ await step.execute();
 ### Using a Workflow as a branch
 
 ```javascript
-import { Workflow, Step, ConditionalStep, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step, ConditionalStep } from '@ronaldroe/micro-flow';
 
 const approvalFlow = new Workflow({
   name: 'approval-flow',
@@ -200,7 +200,7 @@ const rejectionFlow = new Workflow({
 const gate = new ConditionalStep({
   name: 'approval-gate',
   conditional: {
-    subject: () => State.get('request.score'),
+    subject: () => gate.getState('request.score'),
     operator: '>=',
     value: 80,
   },
@@ -208,25 +208,22 @@ const gate = new ConditionalStep({
   false_callable: rejectionFlow,
 });
 
-State.set('request.score', 92);
+gate.setState('request.score', 92);
 const result = await gate.execute();
-console.log(result.result.name); // 'approval-flow'
+console.log(result.result.result.name); // 'approval-flow'
 ```
 
 ### Dynamic subject and value
 
 ```javascript
-import { ConditionalStep, State } from '@ronaldroe/micro-flow';
-
-State.set('metrics.errorRate', 0.03);
-State.set('thresholds.maxErrorRate', 0.05);
+import { ConditionalStep } from '@ronaldroe/micro-flow';
 
 const alert = new ConditionalStep({
   name: 'error-rate-alert',
   conditional: {
-    subject: () => State.get('metrics.errorRate'),
+    subject: () => alert.getState('metrics.errorRate'),
     operator: '>',
-    value: () => State.get('thresholds.maxErrorRate'),
+    value: () => alert.getState('thresholds.maxErrorRate'),
   },
   true_callable: async () => {
     console.warn('Error rate exceeded threshold — alerting on-call');
@@ -237,6 +234,9 @@ const alert = new ConditionalStep({
     return { alert: 'none' };
   },
 });
+
+alert.setState('metrics.errorRate', 0.03);
+alert.setState('thresholds.maxErrorRate', 0.05);
 
 await alert.execute(); // Error rate within acceptable range
 ```

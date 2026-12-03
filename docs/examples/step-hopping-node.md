@@ -19,13 +19,12 @@ import {
   Workflow,
   Step,
   ConditionalStep,
-  State,
   workflow_event_names,
 } from '@ronaldroe/micro-flow';
 
 // ─── Logging ──────────────────────────────────────────────────────────────────
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 wfEvents.on(workflow_event_names.WORKFLOW_STEP_ADDED, (data) => {
   console.log(`  [event] Step added — now ${data.steps?.length} step(s)`);
@@ -59,7 +58,7 @@ const buildStep = new Step({
   callable: async function () {
     this.setState('deploy.artifacts', ['app.js', 'styles.css', 'index.html']);
     console.log('  Built artifacts');
-    return { artifacts: State.get('deploy.artifacts') };
+    return { artifacts: this.getState('deploy.artifacts') };
   },
 });
 
@@ -309,7 +308,7 @@ provisioningFlow.addStep(new Step({
 
 const provResult = await provisioningFlow.execute();
 console.log('\nProvisioning status:', provResult.status);
-console.log('Services ready:', State.get('provisioning.services'));
+console.log('Services ready:', provisioningFlow.getState('provisioning.services'));
 ```
 
 ## Key Concepts

@@ -22,26 +22,16 @@ async function getJsFilesRecursive(dir) {
   return files;
 }
 
-// Get all JS files from src/classes and src/helpers
+// Get every JS file under src/ (including src/index.js), so a new or removed
+// subdirectory never needs a change here.
 async function getSourceFiles() {
-  const files = [];
-  
-  const classFiles = await getJsFilesRecursive('./src/classes');
-  files.push(...classFiles);
-  
-  const helperFiles = await getJsFilesRecursive('./src/helpers');
-  files.push(...helperFiles);
-  
-  const enumFiles = await getJsFilesRecursive('./src/enums');
-  files.push(...enumFiles);
-  
-  return files;
+  return getJsFilesRecursive('./src');
 }
 
 const entryPoints = await getSourceFiles();
 
 await esbuild.build({
-  entryPoints: ['./index.js', './src/index.js', ...entryPoints],
+  entryPoints: ['./index.js', ...entryPoints],
   bundle: false,
   minify: true,
   platform: 'node',

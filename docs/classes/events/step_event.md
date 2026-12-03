@@ -1,6 +1,6 @@
 # StepEvent
 
-The event emitter for step lifecycle events. Pre-registers all `step_event_names` on construction. Accessed via `State.get('events.step')`.
+The event emitter for step lifecycle events. Pre-registers all `step_event_names` on construction. Accessed via `Workflow.events.step`.
 
 **Extends:** [Event](event.md)
 
@@ -16,7 +16,7 @@ The event emitter for step lifecycle events. Pre-registers all `step_event_names
 
 Creates a new StepEvent instance and calls `registerEvents(step_event_names)`, pre-registering a sub-`Event` instance for every step event name.
 
-The `StepEvent` instance is created automatically when the library initializes and stored at `State.get('events.step')`. You should not instantiate it directly.
+The `StepEvent` instance is created automatically when the library initializes and stored at `Workflow.events.step`. You should not instantiate it directly.
 
 ## Registered Events
 
@@ -44,9 +44,9 @@ All events from [`step_event_names`](../../enums/step_event_names.md):
 ### Observability dashboard
 
 ```javascript
-import { Workflow, Step, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step } from '@ronaldroe/micro-flow';
 
-const stepEvents = State.get('events.step');
+const stepEvents = Workflow.events.step;
 const timings = {};
 
 stepEvents.on('step_running', (data) => {
@@ -81,9 +81,9 @@ await wf.execute();
 ### Tracking retry attempts
 
 ```javascript
-import { Step, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step } from '@ronaldroe/micro-flow';
 
-const stepEvents = State.get('events.step');
+const stepEvents = Workflow.events.step;
 
 stepEvents.on('step_retrying', (data) => {
   console.warn(`Retry ${data.retry_count} of ${data.max_retries} for "${data.name}"`);
@@ -107,9 +107,9 @@ console.log('Succeeded after', attempts, 'attempts');
 ### Listening to conditional branch events
 
 ```javascript
-import { ConditionalStep, State } from '@ronaldroe/micro-flow';
+import { Workflow, ConditionalStep } from '@ronaldroe/micro-flow';
 
-const stepEvents = State.get('events.step');
+const stepEvents = Workflow.events.step;
 
 stepEvents.on('conditional_true_branch_executed', (data) => {
   console.log(`[${data.name}] Condition met — true branch`);
@@ -132,9 +132,9 @@ await gate.execute();
 ### Using step_event_names enum
 
 ```javascript
-import { Step, State, step_event_names } from '@ronaldroe/micro-flow';
+import { Workflow, Step, step_event_names } from '@ronaldroe/micro-flow';
 
-const stepEvents = State.get('events.step');
+const stepEvents = Workflow.events.step;
 
 stepEvents.on(step_event_names.STEP_COMPLETE, (data) => {
   console.log('Completed:', data.name, data.result);

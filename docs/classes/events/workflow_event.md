@@ -1,6 +1,6 @@
 # WorkflowEvent
 
-The event emitter for workflow lifecycle events. Pre-registers all `workflow_event_names` on construction. Accessed via `State.get('events.workflow')`.
+The event emitter for workflow lifecycle events. Pre-registers all `workflow_event_names` on construction. Accessed via `Workflow.events.workflow`.
 
 **Extends:** [Event](event.md)
 
@@ -16,7 +16,7 @@ The event emitter for workflow lifecycle events. Pre-registers all `workflow_eve
 
 Creates a new WorkflowEvent instance and calls `registerEvents(workflow_event_names)`, pre-registering a sub-`Event` instance for every workflow event name.
 
-The `WorkflowEvent` instance is created automatically when the library initializes and stored at `State.get('events.workflow')`. You should not instantiate it directly.
+The `WorkflowEvent` instance is created automatically when the library initializes and stored at `Workflow.events.workflow`. You should not instantiate it directly.
 
 ## Registered Events
 
@@ -47,9 +47,9 @@ All events from [`workflow_event_names`](../../enums/workflow_event_names.md):
 ### Monitoring workflow lifecycle
 
 ```javascript
-import { Workflow, Step, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step } from '@ronaldroe/micro-flow';
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 wfEvents.on('workflow_running', (data) => {
   console.log(`[${new Date().toISOString()}] Starting: "${data.name}"`);
@@ -77,9 +77,9 @@ await wf.execute();
 ### Logging step mutations
 
 ```javascript
-import { Workflow, Step, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step } from '@ronaldroe/micro-flow';
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 wfEvents.on('workflow_step_added', (data) => {
   console.log(`Step added to "${data.name}": ${data.step?.name}`);
@@ -98,9 +98,9 @@ wf.moveStep(1, 0);
 ### Using workflow_event_names enum
 
 ```javascript
-import { Workflow, Step, State, workflow_event_names } from '@ronaldroe/micro-flow';
+import { Workflow, Step, workflow_event_names } from '@ronaldroe/micro-flow';
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 wfEvents.on(workflow_event_names.WORKFLOW_COMPLETE, (data) => {
   console.log('Complete:', data.name);
@@ -121,9 +121,9 @@ await wf.execute();
 ### Cross-tab workflow monitoring (browser)
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 // Receive workflow completions from any browser tab
 const { broadcast } = wfEvents.onAny('workflow_complete', (data) => {
@@ -139,4 +139,4 @@ window.addEventListener('beforeunload', () => broadcast.destroy());
 - [Event](event.md) — Base class with `on`, `once`, `off`, `emit`, `onBroadcast`, `onAny`.
 - [workflow_event_names](../../enums/workflow_event_names.md) — Full enum of registered event names.
 - [Workflow](../workflow.md) — Emits these events during its lifecycle.
-- [State](../state.md) — Holds this instance at `events.workflow`.
+- [Workflow](../workflow.md) — Exposes this instance as `Workflow.events.workflow`.
