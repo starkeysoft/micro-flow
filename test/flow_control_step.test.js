@@ -8,7 +8,7 @@ import { flow_control_types, step_types } from '../src/enums/index.js';
 describe('FlowControlStep', () => {
   beforeEach(() => {
     State.reset();
-    State.set('log_suppress', true);
+    Workflow.log_suppress = true;
   });
 
   afterEach(() => {

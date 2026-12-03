@@ -10,7 +10,7 @@ import { conditional_step_comparators, step_types } from '../src/enums/index.js'
 describe('LogicStep', () => {
   beforeEach(() => {
     State.reset();
-    State.set('log_suppress', true);
+    Workflow.log_suppress = true;
   });
 
   afterEach(() => {
@@ -616,7 +616,7 @@ describe('LogicStep', () => {
 describe('ConditionalStep', () => {
   beforeEach(() => {
     State.reset();
-    State.set('log_suppress', true);
+    Workflow.log_suppress = true;
   });
 
   afterEach(() => {

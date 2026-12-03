@@ -16,7 +16,7 @@ describe('Workflow', () => {
     // Reset state before each test
     State.reset();
     // Suppress console output during tests
-    State.set('log_suppress', true);
+    Workflow.log_suppress = true;
   });
 
   afterEach(() => {
@@ -2046,5 +2046,59 @@ describe('Workflow', () => {
       expect(step2Calls).toBe(1);
       expect(step3Calls).toBe(1);
     });
+  });
+});
+
+describe('Workflow.log_suppress', () => {
+  let log_spy;
+
+  beforeEach(() => {
+    State.reset();
+    log_spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    Workflow.log_suppress = true;
+    log_spy.mockRestore();
+    State.reset();
+  });
+
+  it('logs status changes to the console when false', async () => {
+    Workflow.log_suppress = false;
+    const workflow = new Workflow({ name: 'logged', steps: [new Step({ callable: async () => 1 })] });
+
+    await workflow.execute();
+
+    expect(log_spy).toHaveBeenCalled();
+  });
+
+  it('skips console output but still emits events when true', async () => {
+    Workflow.log_suppress = true;
+    const listener = vi.fn();
+    Workflow.events.workflow.on(Workflow.event_names.workflow.WORKFLOW_COMPLETE, listener);
+    const workflow = new Workflow({ name: 'quiet', steps: [new Step({ callable: async () => 1 })] });
+
+    await workflow.execute();
+
+    expect(log_spy).not.toHaveBeenCalled();
+    expect(listener).toHaveBeenCalled();
+    Workflow.events.workflow.off(Workflow.event_names.workflow.WORKFLOW_COMPLETE, listener);
+  });
+
+  it('is shared by Base and every subclass', () => {
+    Step.log_suppress = false;
+    expect(Workflow.log_suppress).toBe(false);
+    Workflow.log_suppress = true;
+    expect(Step.log_suppress).toBe(true);
+  });
+
+  it('still honors the deprecated State flag', async () => {
+    Workflow.log_suppress = false;
+    State.set('log_suppress', true);
+    const workflow = new Workflow({ name: 'legacy-quiet', steps: [new Step({ callable: async () => 1 })] });
+
+    await workflow.execute();
+
+    expect(log_spy).not.toHaveBeenCalled();
   });
 });

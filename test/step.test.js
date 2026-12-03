@@ -8,7 +8,7 @@ import { step_types, sub_step_types, base_types } from '../src/enums/index.js';
 describe('Step', () => {
   beforeEach(() => {
     State.reset();
-    State.set('log_suppress', true);
+    Workflow.log_suppress = true;
   });
 
   afterEach(() => {

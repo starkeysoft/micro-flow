@@ -129,7 +129,7 @@ events.workflow.on(workflow_event_names.WORKFLOW_COMPLETE, (workflow) => {
 });
 ```
 
-Micro-Flow also logs status changes to the console. Turn that off with `State.set('log_suppress', true)`; events still fire.
+Micro-Flow also logs status changes to the console. Turn that off with `Workflow.log_suppress = true`; events still fire.
 
 ### Branching
 

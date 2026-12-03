@@ -27,7 +27,7 @@ import {
   State,
 } from '@ronaldroe/micro-flow';
 
-State.set('log_suppress', true);
+Workflow.log_suppress = true;
 
 const SAVE_PATH = path.join(os.tmpdir(), 'micro-flow-order-fulfillment.json');
 

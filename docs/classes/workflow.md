@@ -7,6 +7,7 @@ The primary orchestration engine in micro-flow. A `Workflow` sequences an ordere
 ## Table of Contents
 - [Constructor](#constructor)
 - [Properties](#properties)
+- [Static Properties](#static-properties)
 - [Methods](#methods)
 - [Events](#events)
 - [Examples](#examples)
@@ -58,6 +59,24 @@ Creates a new Workflow instance and registers itself under the `workflow` key of
 | `timing` | `Object` | Timing data: `{ create_time, start_time, complete_time, pause_time, resume_time, execution_time_ms, cancel_time }`. |
 | `sessions` | `Object` | Keyed record of past execution sessions (UUID → `{ results, status, timing, closed_at }`). One entry is added each time a run completes or fails. |
 | `current_session_id` | `string\|null` | UUID of the current execution session. Set by `startNewSession()` and cleared back to `null` by `closeCurrentSession()`; it stays set while the workflow is paused. |
+
+## Static Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Workflow.log_suppress` | `boolean` | Process-wide switch for the console output every workflow and step writes on status changes. Defaults to `false`. Set it to `true` to silence the console; events still fire. It's a static accessor inherited from `Base`, so `Workflow.log_suppress` and `Step.log_suppress` (or any step subclass) read and write the same flag. Replaces the deprecated `State.set('log_suppress', true)`, which is still honored while `State` exists. |
+| `Workflow.statuses` | `Object` | Status enums, keyed by base type (`Workflow.statuses.workflow`, `Workflow.statuses.step`). |
+| `Workflow.event_names` | `Object` | Event name enums, keyed by base type (`workflow`, `step`, `state`). |
+| `Workflow.events` | `Object` | The shared `Event` instances (`Workflow.events.workflow`, `.step`, `.state`). |
+| `Workflow.types` | `Object` | Type enums: `base_types`, `step_types`, `sub_step_types`. |
+| `Workflow.conditional_step_comparators` | `Object` | Operators accepted by `LogicStep` conditions. |
+| `Workflow.messages` | `Object` | Error and warning message strings. |
+
+```javascript
+import { Workflow } from '@ronaldroe/micro-flow';
+
+Workflow.log_suppress = true; // no console output; listeners on Workflow.events still run
+```
 
 ## Methods
 

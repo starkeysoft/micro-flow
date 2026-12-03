@@ -5,7 +5,7 @@ import Workflow from '../src/classes/workflow.js';
 
 describe('State', () => {
   beforeEach(() => {
-    State.set('log_suppress', true);
+    Workflow.log_suppress = true;
     State.reset();
   });
 

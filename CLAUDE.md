@@ -62,7 +62,7 @@ Framework constants the old singleton provided - `statuses.workflow/step`, `even
 
 Events are reached via `State.get('events.workflow')`, `State.get('events.step')`, `State.get('events.state')` (or, equivalently, `Workflow.events.workflow` etc. — same `Event` instances either way, see above). Event names follow `BASE_TYPE_ACTION` (e.g. `WORKFLOW_COMPLETE`, `STEP_FAILED`, `CONDITIONAL_TRUE_BRANCH_EXECUTED`).
 
-All status transitions route through `Base.log(event_name, message = null, data = this)`, which emits the event with `data` as its payload (the instance by default; e.g. `workflow_errored` passes `{ workflow, step, error }`, and `workflow_step_skipped`/`workflow_break_executed` pass `{ workflow, step }`) via `State.get('events.<base_type>')` and conditionally `console.log`/`console.error`s (errors when `event_name` ends in `_failed`). Suppress console logging (events still fire) with `State.set('log_suppress', true)`.
+All status transitions route through `Base.log(event_name, message = null, data = this)`, which emits the event with `data` as its payload (the instance by default; e.g. `workflow_errored` passes `{ workflow, step, error }`, and `workflow_step_skipped`/`workflow_break_executed` pass `{ workflow, step }`) via `State.get('events.<base_type>')` and conditionally `console.log`/`console.error`s (errors when `event_name` ends in `_failed`). Suppress console logging (events still fire) with `Workflow.log_suppress = true` — a static accessor defined on `Base` and backed by a module-level variable, so it's inherited by every subclass and `Workflow.log_suppress`/`Step.log_suppress` share one process-wide flag. `log()` also still honors the deprecated `State.set('log_suppress', true)`.
 
 ### Callables
 

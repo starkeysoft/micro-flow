@@ -8,7 +8,7 @@ import { delay_types, step_types } from '../src/enums/index.js';
 describe('DelayStep', () => {
   beforeEach(() => {
     State.reset();
-    State.set('log_suppress', true);
+    Workflow.log_suppress = true;
   });
 
   afterEach(() => {

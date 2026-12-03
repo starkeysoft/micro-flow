@@ -3,12 +3,31 @@ import { base_types } from '../enums/index.js';
 import State from './state.js';
 import { InstanceState } from './instance_state.js';
 
+// Backing value for the static `log_suppress` accessor below. Module-level so it's shared by
+// Base and every subclass: `Workflow.log_suppress = true` and `Step.log_suppress = true` both
+// hit the inherited setter and flip the same flag.
+let log_suppress = false;
+
 /**
  * Base class for workflows and steps.
  * Provides common functionality for timing, status management, logging, and state access.
  * @class Base
  */
 export default class Base {
+  /**
+   * Process-wide switch that turns off the console output from `log()`. Events still fire.
+   * Inherited by every subclass, so `Workflow.log_suppress = true` is the usual way to set it.
+   * The deprecated `State.set('log_suppress', true)` is still honored while `State` exists.
+   * @type {boolean}
+   */
+  static get log_suppress() {
+    return log_suppress;
+  }
+
+  static set log_suppress(value) {
+    log_suppress = Boolean(value);
+  }
+
   /**
    * Creates a new Base instance.
    * @param {Object} options - Configuration options.
@@ -46,7 +65,9 @@ export default class Base {
   }
 
   /**
-   * Logs an event and emits it to the appropriate event emitter.
+   * Logs an event and emits it to the appropriate event emitter. The event is always emitted;
+   * the console output is skipped when `Base.log_suppress` (e.g. `Workflow.log_suppress`) is
+   * `true`, or when the deprecated `State` singleton's `log_suppress` flag is set.
    * @param {string} event_name - Name of the event to log.
    * @param {string} [message=null] - Optional message to log.
    * @param {*} [data=this] - Payload to emit with the event. Defaults to this instance.
@@ -58,7 +79,7 @@ export default class Base {
     }
 
     State.get(`events.${this.base_type}`).emit(event_name, data);
-    if (State.get('log_suppress')) {
+    if (Base.log_suppress || State.get('log_suppress')) {
       return;
     }
 

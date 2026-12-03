@@ -98,6 +98,8 @@ Workflow.conditional_step_comparators.STRICT_EQUALS;
 
 `Workflow.events.*` are the same `Event` instances as `State.get('events.*')` — a listener registered on one is reached by the other.
 
+The `log_suppress` flag has also moved off `State`: use `Workflow.log_suppress = true` instead of `State.set('log_suppress', true)`. The old flag is still honored until `State` is removed.
+
 ## Path Syntax
 
 All `get`, `set`, `delete`, and related methods accept a path string using:

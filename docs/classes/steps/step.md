@@ -52,6 +52,7 @@ Creates a new Step instance.
 | `parent_workflow_id` | `string\|null` | ID of the workflow this step belongs to (set by the workflow on add). |
 | `static noop` | `Function` | Shared no-op `async () => {}` used as the default for every step's optional callables (`callable`, `true_callable`/`false_callable`, `default_callable`). `serializeCallableField()` stores it as `null`, and hydration falls back to the constructor default, so steps left with their defaults round-trip without a `CallableRegistry` entry. |
 | `static step_name` | `string` | `'step'` on the base class; each subclass overrides it with its own name (e.g. `'conditional'`, `'loop'`). Stored as `class_name` on serialization so hydration can rebuild the correct subclass. See [Persistence](#persistence). |
+| `static log_suppress` | `boolean` | Inherited from `Base`; the same process-wide flag as [`Workflow.log_suppress`](../workflow.md#static-properties). `true` turns off console logging of status changes; events still fire. |
 
 ## Methods
 
