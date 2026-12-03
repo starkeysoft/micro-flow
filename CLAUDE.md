@@ -84,7 +84,7 @@ Public surface: `index.js` → `src/index.js` → `src/classes/index.js` + `src/
 
 ### Build
 
-`build.js` uses esbuild to individually minify every file under `src/classes/`, `src/helpers/`, and `src/enums/`, plus the root `index.js` and `src/index.js`, into `dist/` — preserving directory structure and **without bundling** (each file stays a separate ESM module). Target is `node24`, format `esm`, with sourcemaps and `keepNames: true`.
+`build.js` uses esbuild to individually minify every `.js` file under `src/` (found recursively, so new subdirectories need no build change), plus the root `index.js`, into `dist/` — preserving directory structure and **without bundling** (each file stays a separate ESM module). Target is `node24`, format `esm`, with sourcemaps and `keepNames: true`.
 
 ## Conventions
 
