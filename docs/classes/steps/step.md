@@ -418,9 +418,7 @@ console.log('User:', result.result);
 ### Using this.getState() inside callable
 
 ```javascript
-import { Step, State } from '@ronaldroe/micro-flow';
-
-State.set('config.multiplier', 3);
+import { Step } from '@ronaldroe/micro-flow';
 
 const step = new Step({
   name: 'multiply',
@@ -434,8 +432,11 @@ const step = new Step({
   },
 });
 
+// A standalone step has its own state; once added to a workflow it shares the workflow's.
+step.setState('config.multiplier', 3);
+
 await step.execute();
-console.log(State.get('pipeline.output')); // 30
+console.log(step.getState('pipeline.output')); // 30
 ```
 
 ### Nested step as callable

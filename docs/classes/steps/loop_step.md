@@ -155,7 +155,7 @@ Resolves the per-iteration `callable` via [`Step.hydrateCallableField()`](step.m
 
 ## Events
 
-Emitted on `State.get('events.step')`:
+Emitted on `Workflow.events.step`:
 
 | Event | When |
 |-------|------|
@@ -166,9 +166,7 @@ Emitted on `State.get('events.step')`:
 ### For loop — repeat N times
 
 ```javascript
-import { Workflow, LoopStep, loop_types, State } from '@ronaldroe/micro-flow';
-
-State.set('counters.pings', 0);
+import { Workflow, LoopStep, loop_types } from '@ronaldroe/micro-flow';
 
 const wf = new Workflow({
   name: 'ping-service',
@@ -187,14 +185,16 @@ const wf = new Workflow({
   ],
 });
 
+wf.setState('counters.pings', 0);
+
 const result = await wf.execute();
-console.log(State.get('counters.pings')); // 3
+console.log(wf.getState('counters.pings')); // 3
 ```
 
 ### For each — process a collection
 
 ```javascript
-import { Workflow, LoopStep, loop_types, State } from '@ronaldroe/micro-flow';
+import { Workflow, LoopStep, loop_types } from '@ronaldroe/micro-flow';
 
 const users = [
   { id: 1, email: 'alice@example.com' },
@@ -222,10 +222,10 @@ const result = await wf.execute();
 // results[0].data.result → [{ sent: true, userId: 1 }, ...]
 ```
 
-### For each — dynamic iterable from State
+### For each — dynamic iterable from state
 
 ```javascript
-import { Workflow, Step, LoopStep, loop_types, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step, LoopStep, loop_types } from '@ronaldroe/micro-flow';
 
 const wf = new Workflow({
   name: 'process-queue',
@@ -241,7 +241,7 @@ const wf = new Workflow({
     new LoopStep({
       name: 'execute-tasks',
       loop_type: loop_types.FOR_EACH,
-      iterable: () => State.get('queue.tasks'),
+      iterable: () => wf.getState('queue.tasks'),
       callable: async function () {
         const task = this.current_item;
         return { taskId: task.id, done: true };
@@ -256,16 +256,7 @@ await wf.execute();
 ### While loop — poll until ready
 
 ```javascript
-import { Workflow, LoopStep, loop_types, State } from '@ronaldroe/micro-flow';
-
-State.set('job.status', 'pending');
-let pollCount = 0;
-
-// Simulates a job completing after 3 polls
-setInterval(() => {
-  pollCount++;
-  if (pollCount >= 3) State.set('job.status', 'complete');
-}, 100);
+import { Workflow, LoopStep, loop_types } from '@ronaldroe/micro-flow';
 
 const wf = new Workflow({
   name: 'job-poller',
@@ -275,20 +266,32 @@ const wf = new Workflow({
       loop_type: loop_types.WHILE,
       max_iterations: 20,
       conditional: {
-        subject: () => State.get('job.status'),
+        subject: () => wf.getState('job.status'),
         operator: '!==',
         value: 'complete',
       },
-      callable: async () => {
+      callable: async function () {
         await new Promise(r => setTimeout(r, 100));
-        return { status: State.get('job.status') };
+        return { status: this.getState('job.status') };
       },
     }),
   ],
 });
 
+wf.setState('job.status', 'pending');
+
+// Simulates a job completing after 3 polls
+let pollCount = 0;
+const poller = setInterval(() => {
+  pollCount++;
+  if (pollCount >= 3) {
+    wf.setState('job.status', 'complete');
+    clearInterval(poller);
+  }
+}, 100);
+
 await wf.execute();
-console.log('Job status:', State.get('job.status')); // 'complete'
+console.log('Job status:', wf.getState('job.status')); // 'complete'
 ```
 
 ### Generator loop — produce values lazily
@@ -324,9 +327,9 @@ console.log(result.results[0].data.result);
 ### Listening to iteration events
 
 ```javascript
-import { LoopStep, loop_types, State } from '@ronaldroe/micro-flow';
+import { Workflow, LoopStep, loop_types } from '@ronaldroe/micro-flow';
 
-const stepEvents = State.get('events.step');
+const stepEvents = Workflow.events.step;
 stepEvents.on('loop_iteration_complete', (data) => {
   console.log(`Iteration complete in "${data.name}"`);
 });

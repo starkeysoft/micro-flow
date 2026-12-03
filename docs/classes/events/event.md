@@ -2,7 +2,7 @@
 
 The base event class for the micro-flow event system. `Event` extends the native `EventTarget` with an EventEmitter-style API (`on`, `once`, `off`, `emit`) and adds cross-context broadcasting via the `BroadcastChannel` API, enabling events to propagate across browser tabs, workers, and other execution contexts.
 
-All three event instances used by the library (`WorkflowEvent`, `StepEvent`, `StateEvent`) extend this class and are accessible via `State.get('events.workflow')`, `State.get('events.step')`, and `State.get('events.state')`.
+All three event instances used by the library (`WorkflowEvent`, `StepEvent`, `StateEvent`) extend this class and are accessible via `Workflow.events.workflow`, `Workflow.events.step`, and `Workflow.events.state` (the same instances the deprecated `State` singleton exposes at `events.*`).
 
 **Extends:** `EventTarget`
 
@@ -37,9 +37,9 @@ Dispatches a `CustomEvent` with `detail = data`. Also broadcasts the event over 
 
 **Example:**
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-const workflowEvents = State.get('events.workflow');
+const workflowEvents = Workflow.events.workflow;
 workflowEvents.emit('workflow_complete', { name: 'my-flow', timing: { execution_time_ms: 42 } });
 ```
 
@@ -60,9 +60,9 @@ Registers a persistent event listener using EventEmitter semantics. The `listene
 
 **Example:**
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-const stepEvents = State.get('events.step');
+const stepEvents = Workflow.events.step;
 
 stepEvents.on('step_complete', (data) => {
   console.log(`Step "${data.name}" finished in ${data.timing.execution_time_ms}ms`);
@@ -86,9 +86,9 @@ Registers a one-time event listener that removes itself after firing once.
 
 **Example:**
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 wfEvents.once('workflow_complete', (data) => {
   console.log('First completion:', data.name);
@@ -133,9 +133,9 @@ Subscribes to broadcast-only events on a `BroadcastChannel` named `event_name`. 
 
 **Example:**
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 const channel = wfEvents.onBroadcast('workflow_complete', (data) => {
   console.log('Received from another tab:', data.name);
@@ -162,9 +162,9 @@ Subscribes to both local (`EventTarget`) and broadcast (`BroadcastChannel`) even
 
 **Example:**
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 const { broadcast } = wfEvents.onAny('workflow_failed', (data) => {
   console.error('Workflow failed (any context):', data.name);
@@ -191,10 +191,10 @@ Pre-registers sub-`Event` instances for each value in `event_names`. Called by s
 ### Full listener lifecycle
 
 ```javascript
-import { Workflow, Step, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step } from '@ronaldroe/micro-flow';
 
-const wfEvents = State.get('events.workflow');
-const stepEvents = State.get('events.step');
+const wfEvents = Workflow.events.workflow;
+const stepEvents = Workflow.events.step;
 
 // Track all step starts
 const onStepRunning = (data) => console.log(`▶ ${data.name}`);
@@ -220,10 +220,10 @@ await wf.execute();
 ### Cross-tab synchronization with onAny
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
 // In a browser: listen for workflow completions from any tab
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 const { broadcast } = wfEvents.onAny('workflow_complete', (data) => {
   document.getElementById('status').textContent = `Workflow "${data.name}" complete`;
@@ -235,18 +235,18 @@ window.addEventListener('unload', () => broadcast.destroy());
 
 ### Emitting custom events
 
+Any name can be emitted, not only the pre-registered lifecycle events:
+
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-const stateEvents = State.get('events.state');
+const wfEvents = Workflow.events.workflow;
 
-stateEvents.on('set', (data) => {
-  if (data.path?.startsWith('cart.')) {
-    console.log('Cart updated:', data.value);
-  }
+wfEvents.on('cart_updated', (data) => {
+  console.log('Cart updated:', data.items);
 });
 
-State.set('cart.items', [{ id: 1, qty: 2 }]);
+wfEvents.emit('cart_updated', { items: [{ id: 1, qty: 2 }] });
 ```
 
 ## Related
@@ -254,7 +254,7 @@ State.set('cart.items', [{ id: 1, qty: 2 }]);
 - [WorkflowEvent](workflow_event.md) — Registers workflow lifecycle events.
 - [StepEvent](step_event.md) — Registers step lifecycle events.
 - [StateEvent](state_event.md) — Registers state mutation events.
-- [State](../state.md) — Holds the three event instances.
+- [Workflow](../workflow.md) — Exposes the three event instances as `Workflow.events`.
 - [workflow_event_names](../../enums/workflow_event_names.md) — Workflow event name enum.
 - [step_event_names](../../enums/step_event_names.md) — Step event name enum.
 - [state_event_names](../../enums/state_event_names.md) — State event name enum.

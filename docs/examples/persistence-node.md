@@ -24,7 +24,6 @@ import {
   LoopStep,
   ConditionalStep,
   CallableRegistry,
-  State,
 } from '@ronaldroe/micro-flow';
 
 Workflow.log_suppress = true;
@@ -43,7 +42,7 @@ function buildRegistry() {
 
   registry.register('lineItemTotal', async function lineItemTotal() {
     const total = this.current_item.qty * this.current_item.price;
-    // Accumulate into State rather than reading back through workflow.results —
+    // Accumulate into workflow state rather than reading back through workflow.results —
     // simpler, and it's the idiomatic way to pass data between steps anyway.
     const totals = this.getState('order.lineTotals') ?? [];
     this.setState('order.lineTotals', [...totals, total]);
@@ -97,7 +96,7 @@ const workflow = new Workflow({
     new ConditionalStep({
       name: 'fraud-check',
       conditional: {
-        subject: () => (State.get('order.lineTotals') ?? []).reduce((sum, n) => sum + n, 0),
+        subject: () => (workflow.getState('order.lineTotals') ?? []).reduce((sum, n) => sum + n, 0),
         operator: '>',
         value: 500,
       },
@@ -183,4 +182,4 @@ Nothing about a JavaScript function — its closure, its source — survives `JS
 
 - [Basic Workflow — Node.js](basic-workflow-node.md) — Foundational patterns without persistence.
 - [Step Hopping — Node.js](step-hopping-node.md) — In-memory pause/resume and dynamic step manipulation.
-- [Data Pipeline — Node.js](data-pipeline-node.md) — Multi-step ETL with `LoopStep` and `State`.
+- [Data Pipeline — Node.js](data-pipeline-node.md) — Multi-step ETL with `LoopStep` and shared workflow state.

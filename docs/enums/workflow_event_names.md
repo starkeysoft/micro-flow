@@ -1,6 +1,6 @@
 # workflow_event_names
 
-Event names emitted during the lifecycle of a `Workflow`. All events are available on the `WorkflowEvent` instance at `State.get('events.workflow')`.
+Event names emitted during the lifecycle of a `Workflow`. All events are available on the `WorkflowEvent` instance at `Workflow.events.workflow`.
 
 ## Table of Contents
 - [Values](#values)
@@ -32,9 +32,9 @@ Event names emitted during the lifecycle of a `Workflow`. All events are availab
 ## Usage
 
 ```javascript
-import { Workflow, Step, State, workflow_event_names } from '@ronaldroe/micro-flow';
+import { Workflow, Step, workflow_event_names } from '@ronaldroe/micro-flow';
 
-const wfEvents = State.get('events.workflow');
+const wfEvents = Workflow.events.workflow;
 
 // Using enum constants
 wfEvents.on(workflow_event_names.WORKFLOW_RUNNING, (data) => {
@@ -68,9 +68,9 @@ await wf.execute();
 Using raw string values is also valid:
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow } from '@ronaldroe/micro-flow';
 
-State.get('events.workflow').on('workflow_complete', (data) => {
+Workflow.events.workflow.on('workflow_complete', (data) => {
   console.log('Done:', data.name);
 });
 ```
@@ -79,4 +79,4 @@ State.get('events.workflow').on('workflow_complete', (data) => {
 
 - [WorkflowEvent](../classes/events/workflow_event.md) — Registers and emits these events.
 - [Workflow](../classes/workflow.md) — The source of all workflow events.
-- [State](../classes/state.md) — Holds the `WorkflowEvent` instance at `events.workflow`.
+- [Workflow](../classes/workflow.md#static-properties) — Exposes the `WorkflowEvent` instance as `Workflow.events.workflow`.

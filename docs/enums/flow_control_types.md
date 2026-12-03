@@ -17,7 +17,7 @@ Determines how a `FlowControlStep` affects the parent workflow's execution when 
 ## Usage
 
 ```javascript
-import { FlowControlStep, Workflow, Step, flow_control_types, State } from '@ronaldroe/micro-flow';
+import { FlowControlStep, Workflow, Step, flow_control_types } from '@ronaldroe/micro-flow';
 
 // BREAK — stop the entire workflow when the condition is met
 const wf = new Workflow({
@@ -34,7 +34,7 @@ const wf = new Workflow({
     new FlowControlStep({
       name: 'abort-if-empty',
       conditional: {
-        subject: () => State.get('items')?.length ?? 0,
+        subject: () => wf.getState('items')?.length ?? 0,
         operator: '===',
         value: 0,
       },
@@ -56,7 +56,7 @@ const skipWf = new Workflow({
     new FlowControlStep({
       name: 'skip-if-cached',
       conditional: {
-        subject: () => State.get('cache.hit'),
+        subject: () => skipWf.getState('cache.hit'),
         operator: '===',
         value: true,
       },
@@ -75,6 +75,9 @@ const skipWf = new Workflow({
     }),
   ],
 });
+
+skipWf.setState('cache.hit', true);
+await skipWf.execute(); // 'fetch-from-api' is skipped
 ```
 
 Using the raw string values is also valid:

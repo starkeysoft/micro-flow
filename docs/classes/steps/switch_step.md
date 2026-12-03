@@ -95,7 +95,7 @@ Hydrates each entry in `cases` via [`Step.hydrateAny()`](step.md#static-hydratea
 
 ## Events
 
-Emitted on `State.get('events.step')`:
+Emitted on `Workflow.events.step`:
 
 | Event | When |
 |-------|------|
@@ -106,7 +106,7 @@ Emitted on `State.get('events.step')`:
 ### HTTP status code handler
 
 ```javascript
-import { Workflow, Step, SwitchStep, Case, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step, SwitchStep, Case } from '@ronaldroe/micro-flow';
 
 const wf = new Workflow({
   name: 'api-response-handler',
@@ -121,7 +121,7 @@ const wf = new Workflow({
     }),
     new SwitchStep({
       name: 'handle-status',
-      subject: () => State.get('response.status'),
+      subject: () => wf.getState('response.status'),
       cases: [
         new Case({
           name: '200-ok',

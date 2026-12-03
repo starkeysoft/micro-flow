@@ -9,14 +9,14 @@ You will learn:
 - Pausing after each page (`setParentWorkflowValue(..., 'should_pause', true)`) so the wizard advances one step at a time
 - Saving `workflow.serialize()` to `localStorage` after each page, and clearing it once the order completes
 - Rehydrating on mount with `Workflow.hydrateSerialized()`, and deriving which page to show from `reloaded.results.length`
-- Why data a later step needs (like the final order summary) must come from **earlier steps' own results**, not from `State` — `State` is an in-memory singleton and does **not** survive an actual page reload, even though the workflow itself does
+- Why data a later step needs (like the final order summary) must come from **earlier steps' own results**, not from workflow state — `setState()` data is in memory only and isn't part of `serialize()`, so it does **not** survive an actual page reload, even though the workflow itself does
 
 ## Complete Example
 
 ```jsx
 // PersistentCheckoutWizard.jsx
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Workflow, Step, CallableRegistry, State } from '@ronaldroe/micro-flow';
+import { Workflow, Step, CallableRegistry } from '@ronaldroe/micro-flow';
 
 const STORAGE_KEY = 'checkout-workflow-v1';
 const PAGES = ['contact', 'shipping', 'payment', 'review'];
@@ -45,8 +45,8 @@ function buildRegistry() {
   makePageStep('collectPayment', 'payment');
 
   registry.register('submitOrder', async function submitOrder() {
-    // Pull prior pages' data from the workflow's own results, not from State —
-    // State doesn't survive a real page reload, but the workflow's results do.
+    // Pull prior pages' data from the workflow's own results, not from its state —
+    // state isn't serialized, so it doesn't survive a real page reload, but results do.
     const workflow = this.getState('workflow');
     const pageData = (page) =>
       workflow.results.find((r) => r.data?.name === page)?.data.result.data;
@@ -116,11 +116,12 @@ export default function PersistentCheckoutWizard() {
 
   async function handleNext() {
     const pageName = PAGES[pageIndex];
-    if (pageName !== 'review') {
-      State.set(`checkout.draft.${pageName}`, formData);
-    }
-
     const workflow = workflowRef.current;
+
+    // Hand this page's form data to its step through the workflow's own state
+    if (pageName !== 'review') {
+      workflow.setState(`checkout.draft.${pageName}`, formData);
+    }
     const isFirstStep = workflow.results.length === 0;
 
     await (isFirstStep ? workflow.execute() : workflow.resume());
@@ -188,9 +189,9 @@ Since each completed step corresponds to exactly one finished page, the number o
 
 Because `current_step` is part of what `serialize()` captures, `Workflow.hydrateSerialized()` followed by `resume()` continues from the step *after* the one that was running when it paused — even when the pause and the resume happen in different page loads (different JS runtimes entirely, in a real browser).
 
-### `State` doesn't survive a reload — step results do
+### State doesn't survive a reload — step results do
 
-The `submitOrder` step deliberately does **not** read `checkout.contact` / `checkout.shipping` from `State`, since a real page reload wipes the in-memory `State` singleton along with all other JS state. Instead it reads them back out of `workflow.results`, which round-trips through `serialize()`/`hydrateSerialized()` along with everything else. The same goes for the workflow's own instance state (what `this.setState()`/`this.getState()` use): it's deliberately left out of `serialize()`, so a hydrated workflow starts with empty state apart from its own `workflow` key. `State` is still useful for passing data *within* a single page's validation/submit logic (as `checkout.draft.*` is here), just not across a reload boundary.
+The `submitOrder` step deliberately does **not** read `checkout.contact` / `checkout.shipping` from the workflow's state. Instance state (what `this.setState()`/`this.getState()` use) is deliberately left out of `serialize()`, and a real page reload wipes it along with all other JS state, so a hydrated workflow starts with empty state apart from its own `workflow` key. Instead the step reads them back out of `workflow.results`, which round-trips through `serialize()`/`hydrateSerialized()` along with everything else. State is still useful for handing data to the step that runs *right now* (as `checkout.draft.*` is here: `handleNext()` sets it, then that page's step returns it as its result), just not across a reload boundary.
 
 ### The `CallableRegistry` is rebuilt on every mount
 

@@ -52,21 +52,21 @@ Evaluates the conditional expression, taking the subject from `getConditionalSub
 
 **Example:**
 ```javascript
-import { LogicStep, State } from '@ronaldroe/micro-flow';
+import { LogicStep } from '@ronaldroe/micro-flow';
 
 const check = new LogicStep({
   name: 'inventory-check',
   conditional: {
-    subject: () => State.get('inventory.count'),
+    subject: () => check.getState('inventory.count'),
     operator: '>',
     value: 0,
   },
 });
 
-State.set('inventory.count', 5);
+check.setState('inventory.count', 5);
 console.log(check.checkCondition()); // true
 
-State.set('inventory.count', 0);
+check.setState('inventory.count', 0);
 console.log(check.checkCondition()); // false
 ```
 
@@ -147,7 +147,7 @@ Extends [`Step.prepareForSerialization()`](step.md#prepareforserialization--obje
 }
 ```
 
-**Note:** To round-trip a function-valued `subject`/`value`, register the function in the [`CallableRegistry`](../callable_registry.md) under its name. Inline arrow functions get an inferred name from the property they're assigned to, so `subject: () => State.get('x')` is named `'subject'`. A named function (`subject: function inventoryCount() { ... }`) or one registered separately and referenced by name is easier to manage. Anonymous functions have no name and serialize as `null`.
+**Note:** To round-trip a function-valued `subject`/`value`, register the function in the [`CallableRegistry`](../callable_registry.md) under its name. Inline arrow functions get an inferred name from the property they're assigned to, so `subject: () => workflow.getState('x')` is named `'subject'`. A named function (`subject: function inventoryCount() { ... }`) or one registered separately and referenced by name is easier to manage. Anonymous functions have no name and serialize as `null`.
 
 ---
 
@@ -196,22 +196,23 @@ Resolves any function-valued `subject`/`value` from `conditional_callables` via 
 
 ## Examples
 
-### Dynamic subject from State
+### Dynamic subject from state
+
+A function subject is called each time the condition is checked, so it sees the current value. It's called without a `this`, so it reads state through a variable that holds the step (or, inside a workflow, the workflow).
 
 ```javascript
-import { LogicStep, State } from '@ronaldroe/micro-flow';
-
-State.set('queue.length', 7);
+import { LogicStep } from '@ronaldroe/micro-flow';
 
 const queueCheck = new LogicStep({
   name: 'queue-not-empty',
   conditional: {
-    subject: () => State.get('queue.length'),
+    subject: () => queueCheck.getState('queue.length'),
     operator: 'greater_than',
     value: 0,
   },
 });
 
+queueCheck.setState('queue.length', 7);
 console.log(queueCheck.checkCondition()); // true
 ```
 

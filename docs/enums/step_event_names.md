@@ -1,6 +1,6 @@
 # step_event_names
 
-Event names emitted during the lifecycle of steps. All events are available on the `StepEvent` instance at `State.get('events.step')`.
+Event names emitted during the lifecycle of steps. All events are available on the `StepEvent` instance at `Workflow.events.step`.
 
 ## Table of Contents
 - [Values](#values)
@@ -29,9 +29,9 @@ Event names emitted during the lifecycle of steps. All events are available on t
 ## Usage
 
 ```javascript
-import { Workflow, Step, State, step_event_names } from '@ronaldroe/micro-flow';
+import { Workflow, Step, step_event_names } from '@ronaldroe/micro-flow';
 
-const stepEvents = State.get('events.step');
+const stepEvents = Workflow.events.step;
 
 stepEvents.on(step_event_names.STEP_RUNNING, (data) => {
   console.log(`▶ Running: ${data.name}`);

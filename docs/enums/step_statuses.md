@@ -21,14 +21,14 @@ Lifecycle status values for `Step` instances. The `status` property on every ste
 ## Usage
 
 ```javascript
-import { Step, step_statuses, State } from '@ronaldroe/micro-flow';
+import { Step, step_statuses } from '@ronaldroe/micro-flow';
 
 const step = new Step({
   name: 'compute',
   callable: async () => 42,
 });
 
-console.log(step.status); // 'pending' (before execute)
+console.log(step.status); // undefined (a step has no status until it first runs)
 
 await step.execute();
 

@@ -1,13 +1,13 @@
 # Multi-Step Form — React
 
-Demonstrates managing a multi-step checkout form with `Workflow`, `Step`, `ConditionalStep`, and the event system inside a React component. Each form page maps to a step; `State` stores validated field values; events drive the React UI.
+Demonstrates managing a multi-step checkout form with `Workflow`, `Step`, `ConditionalStep`, and the event system inside a React component. Each form page maps to a step; the workflow's own state holds validated field values; events drive the React UI.
 
 ## Overview
 
 You will learn:
 - Mapping form pages to `Step` instances in a `Workflow`
 - Using `ConditionalStep` to branch on validation results
-- Storing validated form data in `State` and reading it in React
+- Storing validated form data in workflow state and carrying it from one page's workflow to the next
 - Using workflow and step events to drive `useState` / `useReducer`
 - Submitting the assembled form data from a final step
 - Proper cleanup of event listeners in `useEffect`
@@ -21,7 +21,6 @@ import {
   Workflow,
   Step,
   ConditionalStep,
-  State,
   workflow_event_names,
   step_event_names,
 } from '@ronaldroe/micro-flow';
@@ -124,10 +123,10 @@ function PaymentStep({ formData, onChange, errors }) {
   );
 }
 
-function ReviewStep() {
-  const contact  = State.get('checkout.contact')  ?? {};
-  const shipping = State.get('checkout.shipping') ?? {};
-  const payment  = State.get('checkout.payment')  ?? {};
+function ReviewStep({ checkout }) {
+  const contact  = checkout.contact  ?? {};
+  const shipping = checkout.shipping ?? {};
+  const payment  = checkout.payment  ?? {};
 
   return (
     <div className="form-page">
@@ -164,6 +163,9 @@ export default function CheckoutForm() {
   const [orderId,        setOrderId]        = useState(null);
 
   const workflowRef = useRef(null);
+  // Validated data committed so far. Each page runs its own workflow, so this carries the
+  // `checkout` state from one page's workflow into the next.
+  const checkoutRef = useRef({});
 
   // ── Field change handler ────────────────────────────────────────────────────
 
@@ -179,7 +181,7 @@ export default function CheckoutForm() {
   // ── Build the validation + submission workflow ──────────────────────────────
 
   function buildCheckoutWorkflow(page) {
-    return new Workflow({
+    const wf = new Workflow({
       name: `checkout-${PAGES[page]}`,
       exit_on_error: true,
       steps: [
@@ -189,7 +191,8 @@ export default function CheckoutForm() {
           name: 'validate-page',
           conditional: {
             subject: () => {
-              const data = State.get(`checkout.draft.${PAGES[page]}`) ?? {};
+              // Called unbound, so read through the workflow rather than `this`
+              const data = wf.getState(`checkout.draft.${PAGES[page]}`) ?? {};
               const validateFn = { contact: validateContact, shipping: validateShipping, payment: validatePayment }[PAGES[page]];
               return validateFn ? Object.keys(validateFn(data)).length : 0;
             },
@@ -243,36 +246,44 @@ export default function CheckoutForm() {
           : []),
       ],
     });
+
+    return wf;
   }
 
   // ── Event wiring ────────────────────────────────────────────────────────────
 
   useEffect(() => {
-    const wfEvents = State.get('events.workflow');
+    const wfEvents = Workflow.events.workflow;
 
-    const onComplete = (data) => {
+    // Event payloads are plain-data snapshots without state, so read state from the
+    // workflow instance itself.
+    const onComplete = () => {
+      const wf = workflowRef.current;
+      if (!wf) return;
+
       setSubmitting(false);
-      const page = State.get('checkout.currentPage') ?? 0;
+      checkoutRef.current = wf.getState('checkout');
+      const page = wf.getState('checkout.currentPage') ?? 0;
 
       if (page === 3) {
         // Order submitted
-        const id = State.get('checkout.orderId');
-        setOrderId(id);
+        setOrderId(wf.getState('checkout.orderId'));
         setOrderConfirmed(true);
       } else {
         // Move to next page
-        const nextPage = page + 1;
-        State.set('checkout.currentPage', nextPage);
-        setCurrentPage(nextPage);
+        setCurrentPage(page + 1);
         setFieldErrors({});
       }
     };
 
     const onFailed = () => {
+      const wf = workflowRef.current;
+      if (!wf) return;
+
       setSubmitting(false);
 
-      const page = State.get('checkout.currentPage') ?? 0;
-      const errs = State.get(`checkout.validationErrors.${PAGES[page]}`) ?? {};
+      const page = wf.getState('checkout.currentPage') ?? 0;
+      const errs = wf.getState(`checkout.validationErrors.${PAGES[page]}`) ?? {};
       setFieldErrors(errs);
 
       if (page === 3) {
@@ -295,11 +306,16 @@ export default function CheckoutForm() {
     setSubmitting(true);
     setSubmitError(null);
 
-    // Write current page's draft data to state
-    State.set(`checkout.draft.${PAGES[currentPage]}`, formData);
-    State.set('checkout.currentPage', currentPage);
-
     const wf = buildCheckoutWorkflow(currentPage);
+
+    // Seed the new workflow's state with what earlier pages committed, plus this page's draft
+    const committed = checkoutRef.current;
+    wf.setState('checkout', {
+      ...committed,
+      draft: { ...committed.draft, [PAGES[currentPage]]: formData },
+      currentPage,
+    });
+
     workflowRef.current = wf;
     await wf.execute();
   }
@@ -321,7 +337,7 @@ export default function CheckoutForm() {
           setOrderConfirmed(false);
           setCurrentPage(0);
           setFormData({});
-          State.reset();
+          checkoutRef.current = {};
         }}>
           Start New Order
         </button>
@@ -348,7 +364,7 @@ export default function CheckoutForm() {
       {currentPage === 0 && <ContactStep  formData={formData} onChange={handleChange} errors={fieldErrors} />}
       {currentPage === 1 && <ShippingStep formData={formData} onChange={handleChange} errors={fieldErrors} />}
       {currentPage === 2 && <PaymentStep  formData={formData} onChange={handleChange} errors={fieldErrors} />}
-      {currentPage === 3 && <ReviewStep />}
+      {currentPage === 3 && <ReviewStep checkout={checkoutRef.current} />}
 
       {submitError && <div className="submit-error">{submitError}</div>}
 
@@ -376,15 +392,15 @@ export default function CheckoutForm() {
 
 ### ConditionalStep for Inline Validation
 
-Each page's validation runs inside a `ConditionalStep`. The `subject` function re-reads draft data from `State` and counts the validation errors. If there are zero errors, the true branch commits the data; otherwise the false branch stores the error map and throws, triggering the workflow's failure path.
+Each page's validation runs inside a `ConditionalStep`. The `subject` function re-reads draft data from the workflow's state (through `wf.getState()`, since condition functions aren't bound to the step) and counts the validation errors. If there are zero errors, the true branch commits the data; otherwise the false branch stores the error map and throws, triggering the workflow's failure path.
 
-### State as Form Storage
+### Workflow State as Form Storage
 
-`State.set('checkout.draft.contact', formData)` stores the current page's data before launching the workflow. After validation succeeds, the step commits it to `checkout.contact`. The `ReviewStep` component reads directly from `State` to render a summary.
+Each page runs a fresh workflow, and each workflow has its own state. `handleNext()` seeds the new workflow with `wf.setState('checkout', ...)`: everything earlier pages committed, plus the current page's draft. After validation succeeds, the step commits the draft to `checkout.<page>`, and `onComplete` copies the workflow's `checkout` state back into `checkoutRef` for the next page. The `ReviewStep` component renders its summary from `checkoutRef.current`.
 
 ### Event-Driven UI Transitions
 
-`WORKFLOW_COMPLETE` advances the page counter. `WORKFLOW_FAILED` reads validation errors back from `State` and sets them on the React `fieldErrors` state, causing the form to highlight invalid fields.
+`WORKFLOW_COMPLETE` advances the page counter. `WORKFLOW_FAILED` reads validation errors back from the workflow's state (through `workflowRef.current`, because event payloads are plain-data snapshots that don't include state) and sets them on the React `fieldErrors` state, causing the form to highlight invalid fields.
 
 ### Cleanup in useEffect
 

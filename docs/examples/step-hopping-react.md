@@ -23,7 +23,6 @@ import {
   Step,
   DelayStep,
   ConditionalStep,
-  State,
   delay_types,
   workflow_event_names,
   step_event_names,
@@ -33,7 +32,9 @@ import {
 
 let stepCounter = 0;
 
-function makeStep(type) {
+// `wf` is the workflow the step will be added to. A condition's subject is called unbound,
+// so it reads the workflow's state through `wf` rather than `this`.
+function makeStep(type, wf) {
   stepCounter++;
   const id = stepCounter;
 
@@ -60,7 +61,7 @@ function makeStep(type) {
       return new ConditionalStep({
         name: `conditional-${id}`,
         conditional: {
-          subject: () => (State.get('pipeline.actionCount') ?? 0) % 2 === 0,
+          subject: () => (wf.getState('pipeline.actionCount') ?? 0) % 2 === 0,
           operator: '===',
           value: true,
         },
@@ -110,8 +111,8 @@ export default function WorkflowBuilder() {
   // ── Event wiring ─────────────────────────────────────────────────────────────
 
   useEffect(() => {
-    const wfEvents   = State.get('events.workflow');
-    const stepEvents = State.get('events.step');
+    const wfEvents   = Workflow.events.workflow;
+    const stepEvents = Workflow.events.step;
 
     const onRunning = (data) => {
       setStatus('running');
@@ -203,19 +204,19 @@ export default function WorkflowBuilder() {
 
   const handleAddStep = useCallback((type) => {
     const wf   = getOrCreateWorkflow();
-    const step = makeStep(type);
+    const step = makeStep(type, wf);
     wf.addStep(step);
   }, []);
 
   const handlePrependStep = useCallback((type) => {
     const wf   = getOrCreateWorkflow();
-    const step = makeStep(type);
+    const step = makeStep(type, wf);
     wf.unshiftStep(step);
   }, []);
 
   const handleInsertMiddle = useCallback((type) => {
     const wf    = getOrCreateWorkflow();
-    const step  = makeStep(type);
+    const step  = makeStep(type, wf);
     const mid   = Math.floor(wf.steps.length / 2);
     wf.addStepAtIndex(step, mid);
   }, []);
@@ -265,7 +266,7 @@ export default function WorkflowBuilder() {
     }
 
     runningRef.current = true;
-    State.reset();
+    wf.deleteState('pipeline'); // start each run's action count from zero
     await wf.execute();
   }, []);
 
@@ -287,7 +288,6 @@ export default function WorkflowBuilder() {
     setStatus('idle');
     setCurrentStep(null);
     setLogs([]);
-    State.reset();
     log('Reset complete');
   }, []);
 

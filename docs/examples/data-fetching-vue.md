@@ -1,6 +1,6 @@
 # Data Fetching — Vue 3
 
-Demonstrates using `Workflow`, `Step`, `LoopStep`, and `State` in a Vue 3 Composition API component to manage asynchronous data fetching, transformation, and reactive UI updates. Events from the library drive Vue's reactive state.
+Demonstrates using `Workflow`, `Step`, `LoopStep`, and workflow state in a Vue 3 Composition API component to manage asynchronous data fetching, transformation, and reactive UI updates. Events from the library drive Vue's reactive state.
 
 ## Overview
 
@@ -8,7 +8,7 @@ You will learn:
 - Integrating `Workflow` in a Vue 3 `<script setup>` component
 - Driving Vue `ref` and `reactive` values from workflow step events
 - Using `LoopStep` to process a paginated API collection
-- Storing fetched data in `State` and reading it in the component
+- Storing fetched data in the workflow's state and reading it in the component
 - Handling loading, error, and success UI states
 - Cleaning up event listeners with `onUnmounted`
 
@@ -95,7 +95,6 @@ import {
   Workflow,
   Step,
   LoopStep,
-  State,
   loop_types,
   workflow_event_names,
   step_event_names,
@@ -140,8 +139,12 @@ const filteredUsers = computed(() => {
 
 // ─── Event listeners ─────────────────────────────────────────────────────────
 
-const wfEvents   = State.get('events.workflow');
-const stepEvents = State.get('events.step');
+const wfEvents   = Workflow.events.workflow;
+const stepEvents = Workflow.events.step;
+
+// The workflow currently loading. Event payloads are plain-data snapshots without state,
+// so handlers read fetched data from the workflow instance itself.
+let currentWorkflow = null;
 
 function onWorkflowRunning() {
   loading.value       = true;
@@ -155,8 +158,8 @@ function onWorkflowComplete() {
   progress.value      = 100;
   statusMessage.value = 'Done';
 
-  // Read final data from State
-  const fetched = State.get('users.processed') ?? [];
+  // Read final data from the workflow's state
+  const fetched = currentWorkflow?.getState('users.processed') ?? [];
   users.value   = fetched;
 
   stats.total        = fetched.length;
@@ -167,9 +170,12 @@ function onWorkflowComplete() {
   }, {});
 }
 
-function onWorkflowFailed(data) {
+function onWorkflowFailed() {
   loading.value = false;
-  error.value   = data?.errors?.[0]?.message ?? 'An unexpected error occurred';
+  // Errors don't survive the event payload's JSON snapshot, so read the failed
+  // step's last error from the live workflow instead.
+  const failedStep = currentWorkflow?.steps_by_id[currentWorkflow.current_step];
+  error.value = failedStep?.errors.at(-1)?.message ?? 'An unexpected error occurred';
 }
 
 function onStepComplete(data) {
@@ -183,8 +189,8 @@ function onStepComplete(data) {
 
 function onLoopIteration(data) {
   if (data.name === 'process-users') {
-    const total = State.get('users.raw')?.length ?? 1;
-    const done  = State.get('users.processedCount') ?? 0;
+    const total = currentWorkflow?.getState('users.raw')?.length ?? 1;
+    const done  = currentWorkflow?.getState('users.processedCount') ?? 0;
     progress.value = Math.round(20 + (done / total) * 50);
   }
 }
@@ -243,7 +249,8 @@ async function loadUsers() {
       new LoopStep({
         name: 'process-users',
         loop_type: loop_types.FOR_EACH,
-        iterable: () => State.get('users.raw') ?? [],
+        // Called unbound, so read through the workflow rather than `this`
+        iterable: () => wf.getState('users.raw') ?? [],
         callable: async function () {
           const u = this.current_item;
 
@@ -291,6 +298,7 @@ async function loadUsers() {
     ],
   });
 
+  currentWorkflow = wf;
   await wf.execute();
 }
 
@@ -332,7 +340,7 @@ header { display: flex; justify-content: space-between; align-items: center; mar
 
 ### Event-Driven Reactivity
 
-Vue's reactive refs are updated inside event handlers registered on `State.get('events.workflow')` and `State.get('events.step')`. This separates the async logic (in the workflow) from the UI updates (in Vue).
+Vue's reactive refs are updated inside event handlers registered on `Workflow.events.workflow` and `Workflow.events.step`. This separates the async logic (in the workflow) from the UI updates (in Vue).
 
 ### Cleanup with onUnmounted
 
@@ -340,11 +348,11 @@ Each listener registered with `wfEvents.on()` / `stepEvents.on()` is removed wit
 
 ### LoopStep for Per-Record Processing
 
-The `process-users` `LoopStep` iterates over every user and appends the transformed record to `users.processed` in `State`. The loop step also increments a counter (`users.processedCount`) so the `LOOP_ITERATION_COMPLETE` handler can calculate progress.
+The `process-users` `LoopStep` iterates over every user and appends the transformed record to `users.processed` in the workflow's state. The loop step also increments a counter (`users.processedCount`) so the `LOOP_ITERATION_COMPLETE` handler can calculate progress.
 
-### State as Data Bus
+### Workflow State as Data Bus
 
-Data flows from the API through `State.set('users.raw', ...)` → `State.get('users.raw')` in the loop iterable → `State.set('users.processed', ...)` → `State.get('users.processed')` in the final reactive update. No prop-drilling or Vuex/Pinia required.
+Data flows from the API through `this.setState('users.raw', ...)` → `wf.getState('users.raw')` in the loop iterable → `this.setState('users.processed', ...)` → `currentWorkflow.getState('users.processed')` in the final reactive update. Each **Refresh** builds a new workflow, so every load starts from empty state. No prop-drilling or Vuex/Pinia required.
 
 ## Related Examples
 

@@ -1,6 +1,8 @@
 # StateEvent
 
-The event emitter for state mutation events. Pre-registers all `state_event_names` on construction. Accessed via `State.get('events.state')`.
+The event emitter for state mutation events. Pre-registers all `state_event_names` on construction. Accessed via `Workflow.events.state`.
+
+> **Note:** These events are emitted only by the deprecated [`State`](../state.md) singleton's own methods (`State.set()`, `State.delete()`, `State.merge()`, etc.). Per-workflow state, read and written through `getState()`/`setState()`/`deleteState()` on a `Workflow` or `Step`, doesn't emit them. The examples below use `State` for that reason; see [State: Deprecation](../state.md#deprecation-continuing-to-use-state).
 
 **Extends:** [Event](event.md)
 
@@ -16,7 +18,7 @@ The event emitter for state mutation events. Pre-registers all `state_event_name
 
 Creates a new StateEvent instance and calls `registerEvents(state_event_names)`, pre-registering a sub-`Event` instance for every state event name.
 
-The `StateEvent` instance is created automatically when the library initializes and stored at `State.get('events.state')`. You should not instantiate it directly.
+The `StateEvent` instance is created automatically when the library initializes and stored at `Workflow.events.state`. You should not instantiate it directly.
 
 ## Registered Events
 
@@ -40,9 +42,9 @@ All events from [`state_event_names`](../../enums/state_event_names.md):
 ### Watching for state mutations
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow, State } from '@ronaldroe/micro-flow';
 
-const stateEvents = State.get('events.state');
+const stateEvents = Workflow.events.state;
 
 stateEvents.on('set', (data) => {
   console.log(`State set: ${data.path} =`, data.value);
@@ -59,9 +61,9 @@ State.delete('user.name');         // logs: State deleted: user.name
 ### Persisting state to localStorage (browser)
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow, State } from '@ronaldroe/micro-flow';
 
-const stateEvents = State.get('events.state');
+const stateEvents = Workflow.events.state;
 
 // Automatically persist state on every change
 stateEvents.on('set', () => {
@@ -88,9 +90,9 @@ if (saved) {
 ### Audit log for specific paths
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow, State } from '@ronaldroe/micro-flow';
 
-const stateEvents = State.get('events.state');
+const stateEvents = Workflow.events.state;
 const auditLog = [];
 
 stateEvents.on('set', (data) => {
@@ -114,9 +116,9 @@ console.log(auditLog);
 ### Using state_event_names enum
 
 ```javascript
-import { State, state_event_names } from '@ronaldroe/micro-flow';
+import { Workflow, State, state_event_names } from '@ronaldroe/micro-flow';
 
-const stateEvents = State.get('events.state');
+const stateEvents = Workflow.events.state;
 
 stateEvents.on(state_event_names.SET, (data) => {
   console.log('SET event:', data.path);
@@ -133,9 +135,9 @@ State.reset();
 ### Reacting to merges
 
 ```javascript
-import { State } from '@ronaldroe/micro-flow';
+import { Workflow, State } from '@ronaldroe/micro-flow';
 
-const stateEvents = State.get('events.state');
+const stateEvents = Workflow.events.state;
 
 stateEvents.on('merge', (data) => {
   console.log('State merged. Keys added:', Object.keys(data.newState ?? {}));
